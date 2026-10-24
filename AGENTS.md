@@ -8,3 +8,10 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+## Architecture rules
+- Pages call AI only through `src/lib/services/caption-service.ts` (`CaptionService` interface); swap the stub for a real provider there so pages stay unchanged.
+- Subtitle data is `Cue` in `src/lib/subtitles.ts`; SRT/VTT formatting and translation helpers live there as pure functions with tests, so translation must keep cue timestamps.
+- Caption styling model and font library live in `src/lib/caption-style.ts`; caption fonts are loaded via the Google Fonts link in `__root.tsx`, so add new fonts in both places.
+- Sample/preview content lives only in `src/lib/sample-data.ts` so it can be removed cleanly when real data arrives.
+- Shared shell (header/footer/Toaster) is in `src/routes/__root.tsx`; each feature is its own route file.
