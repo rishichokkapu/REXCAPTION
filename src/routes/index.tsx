@@ -50,7 +50,6 @@ function Index() {
     <>
       {/* Hero */}
       <section className="relative overflow-hidden">
-
         <div className="relative mx-auto max-w-7xl px-4 pb-24 pt-20 sm:px-6 md:pb-32 md:pt-28">
           <div className="max-w-2xl space-y-7">
             <p className="text-sm tracking-wide text-gold">
