@@ -59,12 +59,13 @@ function Index() {
           className="absolute inset-0 size-full object-cover opacity-80"
         />
         <div className="absolute inset-0 bg-fade-left" />
+        <div className="absolute inset-0 bg-background/50 md:hidden" />
         <div className="absolute inset-x-0 bottom-0 h-40 bg-fade-bottom" />
 
         <div className="relative mx-auto max-w-7xl px-4 pb-24 pt-20 sm:px-6 md:pb-32 md:pt-28">
           <div className="max-w-2xl space-y-7">
-            <p className="font-mono text-xs uppercase tracking-[0.35em] text-gold">
-              Telugu · हिन्दी · தமிழ் · ಕನ್ನಡ · മലയാളം · বাংলা
+            <p className="text-sm tracking-wide text-gold">
+              తెలుగు · हिन्दी · தமிழ் · ಕನ್ನಡ · മലയാളം · বাংলা
             </p>
             <h1 className="font-display text-5xl leading-[0.98] text-foreground sm:text-6xl md:text-7xl lg:text-8xl">
               Captions that speak <em className="text-gold-gradient">your language.</em>
