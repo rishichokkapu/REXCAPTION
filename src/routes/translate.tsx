@@ -44,7 +44,7 @@ function TranslatePage() {
   const activeLang = previewable.includes(active) ? active : previewable[0];
 
   const translated = useMemo(
-    () => (activeLang ? applyTranslation(SAMPLE_CUES, SAMPLE_TRANSLATIONS[activeLang]) : null),
+    () => (activeLang ? applyTranslation(SAMPLE_CUES, SAMPLE_TRANSLATIONS[activeLang] ?? []) : null),
     [activeLang],
   );
 
