@@ -114,18 +114,18 @@ function TranslatePage() {
                 <div className="hidden grid-cols-[170px_1fr_1fr] gap-4 border-b border-border bg-surface-raised px-4 py-2.5 font-mono text-[11px] uppercase tracking-wider text-muted-foreground md:grid">
                   <span>Timing</span>
                   <span>{getLanguage(source)?.name ?? "Original"}</span>
-                  <span>{getLanguage(activeLang)?.name}</span>
+                  <span>{activeLang ? getLanguage(activeLang)?.name : ""}</span>
                 </div>
                 <ol className="divide-y divide-border/70 bg-surface">
-                  {SAMPLE_CUES.map((cue, i) => (
-                    <li key={cue.id} className="grid gap-2 px-4 py-3.5 md:grid-cols-[170px_1fr_1fr] md:gap-4">
+                  {translated.map((t, i) => (
+                    <li key={t.id} className="grid gap-2 px-4 py-3.5 md:grid-cols-[170px_1fr_1fr] md:gap-4">
                       <span className="flex items-start gap-1.5 font-mono text-xs text-gold">
                         <Lock className="mt-0.5 size-3 shrink-0" />
-                        {formatTimestamp(translated[i].start, ".")}
-                        <br className="hidden md:block" />→ {formatTimestamp(translated[i].end, ".")}
+                        {formatTimestamp(t.start, ".")}
+                        <br className="hidden md:block" />→ {formatTimestamp(t.end, ".")}
                       </span>
-                      <span className="text-sm text-muted-foreground">{cue.text}</span>
-                      <span className="text-sm text-foreground">{translated[i].text}</span>
+                      <span className="text-sm text-muted-foreground">{SAMPLE_CUES[i]?.text}</span>
+                      <span className="text-sm text-foreground">{t.text}</span>
                     </li>
                   ))}
                 </ol>
