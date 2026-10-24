@@ -16,6 +16,7 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { Toaster } from "@/components/ui/sonner";
 import { GoldWaveBackground } from "@/components/background/GoldWaveBackground";
+import { glyphFontsUrl } from "@/lib/gold-waves/glyphs";
 
 function NotFoundComponent() {
   return (
@@ -103,6 +104,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: FONTS_URL },
+      { rel: "stylesheet", href: glyphFontsUrl() },
       {
         rel: "stylesheet",
         href: appCss,

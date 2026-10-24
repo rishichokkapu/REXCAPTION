@@ -2,9 +2,11 @@
  * Canvas engine for the ambient golden particle-wave background.
  * Framework-free: the React wrapper only mounts it and passes options.
  *
- * Layers (back to front): mesh ribbons → light trails → particles → letters.
- * Letters ride the wave curves and dissolve into particles.
+ * Layers (back to front): mesh ribbons → light trails → particles → characters.
+ * Single characters from many scripts drift along the wave curves, shimmer,
+ * and dissolve into particles.
  */
+import { SCRIPT_GLYPHS, type ScriptGlyphs } from "./glyphs";
 
 type RGB = [number, number, number];
 
@@ -53,25 +55,24 @@ interface Spark {
   size: number;
 }
 
-interface Glyph {
-  ch: string;
-  img: HTMLCanvasElement | null;
-  ox: number;
-  oy: number;
-  du: number; // offset along x in fraction of width
-  dissolved: boolean;
+interface GlyphSprite {
+  img: HTMLCanvasElement;
+  w: number;
+  h: number;
 }
 
-interface Word {
+interface FloatingChar {
+  sprite: GlyphSprite;
   ribbon: number;
   u: number;
   vu: number;
   off: number;
-  size: number;
   age: number;
   life: number;
-  font: string;
-  glyphs: Glyph[];
+  phase: number;
+  spin: number;
+  x: number;
+  y: number;
 }
 
 interface Comet {
@@ -81,34 +82,17 @@ interface Comet {
   len: number;
 }
 
-const WORDS: { text: string; latin: boolean }[] = [
-  { text: "Caption", latin: true },
-  { text: "Subtitle", latin: true },
-  { text: "Voice", latin: true },
-  { text: "Story", latin: true },
-  { text: "Translate", latin: true },
-  { text: "Every word", latin: true },
-  { text: "తెలుగు", latin: false },
-  { text: "हिन्दी", latin: false },
-  { text: "தமிழ்", latin: false },
-  { text: "मराठी", latin: false },
-  { text: "శీర్షిక", latin: false },
-  { text: "शब्द", latin: false },
-];
-
 const TAU = Math.PI * 2;
+const DISSOLVE = 0.9; // seconds
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const pick = <T,>(arr: T[]): T | undefined => arr[Math.floor(Math.random() * arr.length)];
 const smooth = (e0: number, e1: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
 };
 const rgba = ([r, g, b]: RGB, a: number) => `rgba(${r},${g},${b},${a})`;
-
-function splitGraphemes(text: string): string[] {
-  const Seg = (Intl as unknown as { Segmenter?: typeof Intl.Segmenter }).Segmenter;
-  if (Seg) return Array.from(new Seg(undefined, { granularity: "grapheme" }).segment(text), (s) => s.segment);
-  return Array.from(text);
-}
+const fontFor = (s: ScriptGlyphs, size: number) =>
+  `${s.italic ? "italic 400" : "500"} ${size}px ${s.family}, serif`;
 
 export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOptions) {
   const ctx = canvas.getContext("2d", { alpha: true });
@@ -122,15 +106,32 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
   let raf = 0;
   let last = 0;
   let time = 8;
-  let spawnIn = 1.2;
+  let spawnIn = 0.6;
   let running = false;
+  let destroyed = false;
 
   let ribbons: Ribbon[] = [];
   let particles: Particle[] = [];
   let sparks: Spark[] = [];
-  let words: Word[] = [];
+  let chars: FloatingChar[] = [];
   let comets: Comet[] = [];
   let sprite: HTMLCanvasElement | null = null;
+  const glyphCache = new Map<string, GlyphSprite>();
+
+  /** Scripts whose font has finished loading (prevents baking fallback boxes). */
+  const readyScripts: ScriptGlyphs[] = [];
+  if (typeof document !== "undefined" && document.fonts?.load) {
+    for (const s of SCRIPT_GLYPHS) {
+      document.fonts
+        .load(fontFor(s, 32), s.chars.join(""))
+        .catch(() => undefined)
+        .then(() => {
+          if (!destroyed) readyScripts.push(s);
+        });
+    }
+  } else {
+    readyScripts.push(...SCRIPT_GLYPHS);
+  }
 
   const isSmall = () => w < 768;
 
@@ -156,7 +157,7 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
       { base: 0.8, slope: 0.3, amp: 0.05, freq: 1.6, speed: -0.17, phase: 2.1, strands: small ? 5 : 8, spread: 0.045, alpha: 0.35 },
       { base: 0.95, slope: 0.4, amp: 0.06, freq: 0.8, speed: 0.13, phase: 4.2, strands: small ? 4 : 6, spread: 0.05, alpha: 0.25 },
     ];
-    const count = Math.round(Math.min(small ? 70 : 190, (w * h) / 7000) * (0.5 + opts.intensity * 0.5));
+    const count = Math.round(Math.min(small ? 70 : 170, (w * h) / 7500) * (0.5 + opts.intensity * 0.5));
     particles = Array.from({ length: count }, () => ({
       ribbon: Math.floor(Math.random() * ribbons.length),
       u: Math.random(),
@@ -166,8 +167,9 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
       tw: Math.random() * TAU,
     }));
     comets = ribbons.map((_, i) => ({ ribbon: i, u: Math.random(), speed: rand(0.05, 0.09), len: rand(0.12, 0.22) }));
-    words = [];
+    chars = [];
     sparks = [];
+    glyphCache.clear();
   }
 
   function resize() {
@@ -218,7 +220,6 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
         }
         c.stroke();
       }
-      // luminous core
       c.globalAlpha = r.alpha * k * 0.35;
       c.lineWidth = 5;
       c.beginPath();
@@ -245,11 +246,10 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
       c.lineWidth = 2;
       c.globalAlpha = opts.intensity * envelope(Math.max(0, head));
       c.beginPath();
-      for (let x = tail; x <= head; x += 8) c.lineTo(x, curveY(r, x, 0));
+      for (let x = tail; x <= head; x += 10) c.lineTo(x, curveY(r, x, 0));
       c.stroke();
       const hy = curveY(r, head, 0);
-      const s = 34;
-      c.drawImage(sprite, head - s / 2, hy - s / 2, s, s);
+      c.drawImage(sprite, head - 17, hy - 17, 34, 34);
     }
     c.globalAlpha = 1;
   }
@@ -275,90 +275,100 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
     c.globalAlpha = 1;
   }
 
-  function spawnWord() {
-    const pick = WORDS[Math.floor(Math.random() * WORDS.length)];
-    if (!pick) return;
-    const size = Math.round(rand(isSmall() ? 16 : 20, isSmall() ? 24 : 34));
-    const family = `"Instrument Serif", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Tamil", serif`;
-    const font = `${pick.latin ? "italic " : ""}${pick.latin ? 400 : 500} ${size}px ${family}`;
+  /** Pre-renders one glowing character so per-frame drawing is a cheap drawImage. */
+  function glyphSprite(s: ScriptGlyphs, ch: string, size: number): GlyphSprite | null {
+    const key = `${s.script}|${ch}|${size}`;
+    const hit = glyphCache.get(key);
+    if (hit) return hit;
+    const font = fontFor(s, size);
     c.font = font;
-    let acc = 0;
-    const glyphs: Glyph[] = splitGraphemes(pick.text).map((ch) => {
-      const width = c.measureText(ch).width;
-      const g: Glyph = { ch, du: acc / w, dissolved: false, ...renderGlyph(ch, font, size, width) };
-      acc += width + size * 0.04;
-      return g;
-    });
-    words.push({
-      ribbon: Math.floor(Math.random() * 2),
-      u: rand(isSmall() ? 0.15 : 0.42, isSmall() ? 0.55 : 0.78),
-      vu: rand(0.018, 0.03),
-      off: rand(-1.4, 1.4),
-      size,
-      age: 0,
-      life: rand(5, 7),
-      font,
-      glyphs,
-    });
-  }
-
-  /** Pre-renders one glowing glyph so per-frame drawing is a cheap drawImage. */
-  function renderGlyph(ch: string, font: string, size: number, width: number) {
-    const pad = Math.ceil(size * 0.8);
-    const cw = Math.ceil(width + pad * 2);
-    const chh = Math.ceil(size * 1.6 + pad * 2);
+    const tw = c.measureText(ch).width;
+    const pad = Math.ceil(size * 0.7);
+    const cw = Math.ceil(tw + pad * 2);
+    const chh = Math.ceil(size * 1.8 + pad);
     const cv = document.createElement("canvas");
     cv.width = Math.ceil(cw * dpr);
     cv.height = Math.ceil(chh * dpr);
     const g = cv.getContext("2d");
-    if (!g) return { img: null, ox: 0, oy: 0 };
+    if (!g) return null;
     g.scale(dpr, dpr);
     g.font = font;
+    g.textAlign = "center";
     g.textBaseline = "middle";
-    g.shadowColor = rgba(opts.palette.gold, 0.9);
-    g.shadowBlur = size * 0.6;
-    g.fillStyle = rgba(opts.palette.glow, 1);
-    g.fillText(ch, pad, chh / 2);
-    return { img: cv, ox: pad, oy: chh / 2 };
+    g.shadowColor = rgba(opts.palette.gold, 0.85);
+    g.shadowBlur = size * 0.55;
+    const grad = g.createLinearGradient(0, chh * 0.25, 0, chh * 0.75);
+    grad.addColorStop(0, rgba(opts.palette.glow, 1));
+    grad.addColorStop(1, rgba(opts.palette.gold, 1));
+    g.fillStyle = grad;
+    g.fillText(ch, cw / 2, chh / 2);
+    const out = { img: cv, w: cw, h: chh };
+    glyphCache.set(key, out);
+    return out;
+  }
+
+  function spawnChar() {
+    if (readyScripts.length === 0) return;
+    // Indian scripts appear roughly twice as often as international ones.
+    const indian = readyScripts.filter((s) => s.indian);
+    const intl = readyScripts.filter((s) => !s.indian);
+    const pool = indian.length && (Math.random() < 0.62 || !intl.length) ? indian : intl;
+    const script = pick(pool);
+    const ch = script && pick(script.chars);
+    if (!script || !ch) return;
+    const sizes = isSmall() ? [16, 20, 26] : [20, 28, 38];
+    const size = pick(sizes) ?? 24;
+    const sp = glyphSprite(script, ch, size);
+    if (!sp) return;
+    const fromEdge = Math.random() < 0.35;
+    chars.push({
+      sprite: sp,
+      ribbon: Math.floor(Math.random() * ribbons.length),
+      u: fromEdge ? -0.04 : rand(isSmall() ? 0.05 : 0.3, 0.85),
+      vu: rand(0.03, 0.065) * (size / 28),
+      off: rand(-2.4, 2.4),
+      age: 0,
+      life: fromEdge ? rand(11, 16) : rand(6, 10),
+      phase: Math.random() * TAU,
+      spin: rand(-0.35, 0.35),
+      x: 0,
+      y: 0,
+    });
   }
 
   function emitSparks(x: number, y: number, n: number) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * TAU;
-      const v = rand(8, 38);
-      sparks.push({ x, y, vx: Math.cos(a) * v + 12, vy: Math.sin(a) * v - 10, life: 0, max: rand(0.8, 1.8), size: rand(3, 8) });
+      const v = rand(6, 30);
+      sparks.push({ x: x + rand(-6, 6), y: y + rand(-6, 6), vx: Math.cos(a) * v + 10, vy: Math.sin(a) * v - 12, life: 0, max: rand(0.7, 1.6), size: rand(2.5, 7) });
     }
   }
 
-  function drawWords() {
+  function drawChars() {
     const k = opts.intensity;
-    for (const word of words) {
-      const r = ribbons[word.ribbon];
+    for (const ch of chars) {
+      const r = ribbons[ch.ribbon];
       if (!r) continue;
-      const dissolveStart = word.life - 1.4;
-      word.glyphs.forEach((g, i) => {
-        if (g.dissolved) return;
-        const x = (word.u + g.du) * w;
-        const y = curveY(r, x, word.off);
-        const dy = curveY(r, x + 2, word.off) - y;
-        const angle = Math.atan2(dy, 2);
-        const appear = smooth(i * 0.09, i * 0.09 + 0.7, word.age);
-        const tDis = dissolveStart + i * 0.1;
-        const fade = 1 - smooth(tDis - 0.35, tDis, word.age);
-        if (word.age >= tDis) {
-          g.dissolved = true;
-          emitSparks(x, y, isSmall() ? 4 : 7);
-          return;
-        }
-        const alpha = appear * fade * k * 0.75;
-        if (alpha <= 0.01) return;
-        c.save();
-        c.translate(x, y - (1 - appear) * 10);
-        c.rotate(angle);
-        c.globalAlpha = alpha;
-        if (g.img) c.drawImage(g.img, -g.ox, -g.oy, g.img.width / dpr, g.img.height / dpr);
-        c.restore();
-      });
+      const x = ch.u * w;
+      const bob = Math.sin(ch.age * 0.9 + ch.phase) * 10;
+      const y = curveY(r, x, ch.off) + bob;
+      ch.x = x;
+      ch.y = y;
+      const tangent = Math.atan2(curveY(r, x + 4, ch.off) - curveY(r, x, ch.off), 4);
+      const angle = tangent * 0.6 + Math.sin(ch.age * 0.5 + ch.phase) * 0.22 + ch.spin * ch.age * 0.1;
+      const appear = smooth(0, 1.1, ch.age);
+      const dissolve = smooth(ch.life - DISSOLVE, ch.life, ch.age);
+      const shimmer = 0.72 + 0.28 * Math.sin(ch.age * 2.6 + ch.phase);
+      const alpha = appear * (1 - dissolve) * shimmer * k * (0.35 + 0.65 * envelope(x));
+      if (alpha <= 0.01) continue;
+      const scale = 0.75 + 0.25 * appear + dissolve * 0.25;
+      const { img, w: sw, h: sh } = ch.sprite;
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      c.globalAlpha = alpha;
+      c.drawImage(img, (-sw / 2) * scale, (-sh / 2) * scale, sw * scale, sh * scale);
+      c.restore();
     }
     c.globalAlpha = 1;
   }
@@ -385,16 +395,20 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
       sp.vy *= 0.97;
     }
     sparks = sparks.filter((s) => s.life < s.max);
-    for (const word of words) {
-      word.age += dt;
-      word.u += word.vu * dt;
+    for (const ch of chars) {
+      ch.age += dt;
+      ch.u += ch.vu * dt;
+      // Dissolve into gold dust over the last moments of life.
+      if (ch.age > ch.life - DISSOLVE && ch.age < ch.life && Math.random() < dt * 14) {
+        emitSparks(ch.x, ch.y, isSmall() ? 1 : 2);
+      }
     }
-    words = words.filter((wd) => wd.glyphs.some((g) => !g.dissolved));
+    chars = chars.filter((ch) => ch.age < ch.life && ch.u < 1.08);
     spawnIn -= dt;
-    const max = isSmall() ? 2 : 4;
-    if (spawnIn <= 0 && words.length < max && opts.intensity > 0.2) {
-      spawnWord();
-      spawnIn = rand(1.6, 3) / Math.max(0.4, opts.intensity);
+    const max = Math.round((isSmall() ? 7 : 16) * opts.intensity);
+    if (spawnIn <= 0 && chars.length < max) {
+      spawnChar();
+      spawnIn = rand(0.35, 0.8) / Math.max(0.4, opts.intensity);
     }
   }
 
@@ -405,7 +419,7 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
     drawRibbons();
     drawComets();
     drawParticles();
-    if (!opts.reducedMotion) drawWords();
+    if (!opts.reducedMotion) drawChars();
     c.globalCompositeOperation = "source-over";
   }
 
@@ -446,10 +460,13 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
     update(next: Partial<GoldWaveOptions>) {
       const prevReduced = opts.reducedMotion;
       opts = { ...opts, ...next };
-      if (next.palette) sprite = buildSprite();
+      if (next.palette) {
+        sprite = buildSprite();
+        glyphCache.clear();
+      }
       if (opts.reducedMotion) {
         stop();
-        words = [];
+        chars = [];
         sparks = [];
         draw(0);
       } else if (prevReduced) {
@@ -459,6 +476,7 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
       }
     },
     destroy() {
+      destroyed = true;
       stop();
       window.clearTimeout(resizeTimer);
       document.removeEventListener("visibilitychange", onVisibility);
