@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, AudioLines, Captions, Download, FileText, Languages, Palette } from "lucide-react";
 
-import heroImage from "@/assets/hero-waveform.jpg";
 import { Button } from "@/components/ui/button";
 import { CaptionPreview } from "@/components/editor/CaptionPreview";
 import { SampleBadge } from "@/components/common/NotConnectedNotice";
@@ -51,17 +50,6 @@ function Index() {
     <>
       {/* Hero */}
       <section className="relative overflow-hidden">
-        <img
-          src={heroImage}
-          alt=""
-          width={1600}
-          height={912}
-          className="absolute inset-0 size-full object-cover opacity-80"
-        />
-        <div className="absolute inset-0 bg-fade-left" />
-        <div className="absolute inset-0 bg-background/50 md:hidden" />
-        <div className="absolute inset-x-0 bottom-0 h-40 bg-fade-bottom" />
-
         <div className="relative mx-auto max-w-7xl px-4 pb-24 pt-20 sm:px-6 md:pb-32 md:pt-28">
           <div className="max-w-2xl space-y-7">
             <p className="text-sm tracking-wide text-gold">
