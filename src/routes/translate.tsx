@@ -99,7 +99,7 @@ function TranslatePage() {
           description="Timestamps are copied from the original and never changed."
           action={<SampleBadge />}
         >
-          {previewable.length > 0 && translated ? (
+          {activeLang && translated ? (
             <div className="space-y-4">
               <Tabs value={activeLang} onValueChange={setActive}>
                 <TabsList className="h-auto flex-wrap bg-surface p-1">
