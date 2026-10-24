@@ -55,6 +55,9 @@ interface Spark {
 
 interface Glyph {
   ch: string;
+  img: HTMLCanvasElement | null;
+  ox: number;
+  oy: number;
   du: number; // offset along x in fraction of width
   dissolved: boolean;
 }
@@ -149,9 +152,9 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
   function build() {
     const small = isSmall();
     ribbons = [
-      { base: 0.86, slope: 0.34, amp: 0.07, freq: 1.1, speed: 0.22, phase: 0, strands: small ? 10 : 18, spread: 0.07, alpha: 0.5 },
-      { base: 0.8, slope: 0.3, amp: 0.05, freq: 1.6, speed: -0.17, phase: 2.1, strands: small ? 7 : 12, spread: 0.045, alpha: 0.35 },
-      { base: 0.95, slope: 0.4, amp: 0.06, freq: 0.8, speed: 0.13, phase: 4.2, strands: small ? 6 : 10, spread: 0.05, alpha: 0.25 },
+      { base: 0.86, slope: 0.34, amp: 0.07, freq: 1.1, speed: 0.22, phase: 0, strands: small ? 7 : 12, spread: 0.07, alpha: 0.5 },
+      { base: 0.8, slope: 0.3, amp: 0.05, freq: 1.6, speed: -0.17, phase: 2.1, strands: small ? 5 : 8, spread: 0.045, alpha: 0.35 },
+      { base: 0.95, slope: 0.4, amp: 0.06, freq: 0.8, speed: 0.13, phase: 4.2, strands: small ? 4 : 6, spread: 0.05, alpha: 0.25 },
     ];
     const count = Math.round(Math.min(small ? 70 : 190, (w * h) / 7000) * (0.5 + opts.intensity * 0.5));
     particles = Array.from({ length: count }, () => ({
@@ -171,7 +174,7 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
     const rect = canvas.getBoundingClientRect();
     w = Math.max(1, rect.width);
     h = Math.max(1, rect.height);
-    dpr = Math.min(window.devicePixelRatio || 1, isSmall() ? 1.25 : 1.5);
+    dpr = Math.min(window.devicePixelRatio || 1, 1.25);
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -194,7 +197,7 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
   const envelope = (x: number) => 0.12 + 0.88 * smooth(0.05, 0.75, x / w);
 
   function drawRibbons() {
-    const step = isSmall() ? 14 : 12;
+    const step = isSmall() ? 18 : 16;
     const k = opts.intensity;
     c.lineCap = "round";
     for (const r of ribbons) {
@@ -281,8 +284,9 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
     c.font = font;
     let acc = 0;
     const glyphs: Glyph[] = splitGraphemes(pick.text).map((ch) => {
-      const g = { ch, du: acc / w, dissolved: false };
-      acc += c.measureText(ch).width + size * 0.04;
+      const width = c.measureText(ch).width;
+      const g: Glyph = { ch, du: acc / w, dissolved: false, ...renderGlyph(ch, font, size, width) };
+      acc += width + size * 0.04;
       return g;
     });
     words.push({
@@ -298,6 +302,26 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
     });
   }
 
+  /** Pre-renders one glowing glyph so per-frame drawing is a cheap drawImage. */
+  function renderGlyph(ch: string, font: string, size: number, width: number) {
+    const pad = Math.ceil(size * 0.8);
+    const cw = Math.ceil(width + pad * 2);
+    const chh = Math.ceil(size * 1.6 + pad * 2);
+    const cv = document.createElement("canvas");
+    cv.width = Math.ceil(cw * dpr);
+    cv.height = Math.ceil(chh * dpr);
+    const g = cv.getContext("2d");
+    if (!g) return { img: null, ox: 0, oy: 0 };
+    g.scale(dpr, dpr);
+    g.font = font;
+    g.textBaseline = "middle";
+    g.shadowColor = rgba(opts.palette.gold, 0.9);
+    g.shadowBlur = size * 0.6;
+    g.fillStyle = rgba(opts.palette.glow, 1);
+    g.fillText(ch, pad, chh / 2);
+    return { img: cv, ox: pad, oy: chh / 2 };
+  }
+
   function emitSparks(x: number, y: number, n: number) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * TAU;
@@ -308,14 +332,9 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
 
   function drawWords() {
     const k = opts.intensity;
-    c.textAlign = "left";
-    c.textBaseline = "middle";
-    c.shadowColor = rgba(opts.palette.gold, 0.9);
     for (const word of words) {
       const r = ribbons[word.ribbon];
       if (!r) continue;
-      c.font = word.font;
-      c.shadowBlur = word.size * 0.6;
       const dissolveStart = word.life - 1.4;
       word.glyphs.forEach((g, i) => {
         if (g.dissolved) return;
@@ -337,12 +356,10 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
         c.translate(x, y - (1 - appear) * 10);
         c.rotate(angle);
         c.globalAlpha = alpha;
-        c.fillStyle = rgba(opts.palette.glow, 1);
-        c.fillText(g.ch, 0, 0);
+        if (g.img) c.drawImage(g.img, -g.ox, -g.oy, g.img.width / dpr, g.img.height / dpr);
         c.restore();
       });
     }
-    c.shadowBlur = 0;
     c.globalAlpha = 1;
   }
 
