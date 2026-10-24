@@ -16,7 +16,8 @@ export function useSamplePlayback(cues: Cue[], initiallyPlaying = true) {
   }, [playing, total]);
 
   const { cue, activeWord } = useMemo(() => {
-    const current = cues.find((c) => time >= c.start && time < c.end) ?? cues[0];
+    const current: Cue = cues.find((c) => time >= c.start && time < c.end) ??
+      cues[0] ?? { id: 0, start: 0, end: 1, text: "" };
     const words = current.text.split(" ").length;
     const progress = (time - current.start) / (current.end - current.start);
     return { cue: current, activeWord: Math.min(words - 1, Math.floor(progress * words)) };

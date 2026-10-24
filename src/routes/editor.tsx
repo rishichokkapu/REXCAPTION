@@ -116,7 +116,7 @@ function EditorPage() {
                 value={[time]}
                 max={total}
                 step={100}
-                onValueChange={([v]) => setTime(v)}
+                onValueChange={([v = 0]) => setTime(v)}
                 className="flex-1"
                 aria-label="Timeline"
               />
@@ -175,7 +175,7 @@ function EditorPage() {
               </Control>
 
               <Control label="Font size" value={`${style.fontSize}px`}>
-                <Slider value={[style.fontSize]} min={20} max={90} onValueChange={([v]) => update("fontSize", v)} />
+                <Slider value={[style.fontSize]} min={20} max={90} onValueChange={([v = 0]) => update("fontSize", v)} />
               </Control>
 
               <Control label="Text colour">
@@ -218,13 +218,13 @@ function EditorPage() {
             <Panel title="Advanced" description="Fine-tune every detail.">
               <div className="space-y-5">
                 <Control label="Font weight" value={String(style.fontWeight)}>
-                  <Slider value={[style.fontWeight]} min={400} max={900} step={100} onValueChange={([v]) => update("fontWeight", v)} />
+                  <Slider value={[style.fontWeight]} min={400} max={900} step={100} onValueChange={([v = 0]) => update("fontWeight", v)} />
                 </Control>
                 <Control label="Letter spacing" value={`${(style.letterSpacing / 100).toFixed(2)}em`}>
-                  <Slider value={[style.letterSpacing]} min={-5} max={20} onValueChange={([v]) => update("letterSpacing", v)} />
+                  <Slider value={[style.letterSpacing]} min={-5} max={20} onValueChange={([v = 0]) => update("letterSpacing", v)} />
                 </Control>
                 <Control label="Outline width" value={`${style.strokeWidth}`}>
-                  <Slider value={[style.strokeWidth]} min={0} max={8} onValueChange={([v]) => update("strokeWidth", v)} />
+                  <Slider value={[style.strokeWidth]} min={0} max={8} onValueChange={([v = 0]) => update("strokeWidth", v)} />
                 </Control>
                 {style.strokeWidth > 0 && (
                   <Control label="Outline colour">
@@ -246,15 +246,15 @@ function EditorPage() {
                       <ColorPicker value={style.backgroundColor} onChange={(v) => update("backgroundColor", v)} />
                     </Control>
                     <Control label="Background opacity" value={`${style.backgroundOpacity}%`}>
-                      <Slider value={[style.backgroundOpacity]} min={0} max={100} onValueChange={([v]) => update("backgroundOpacity", v)} />
+                      <Slider value={[style.backgroundOpacity]} min={0} max={100} onValueChange={([v = 0]) => update("backgroundOpacity", v)} />
                     </Control>
                   </>
                 )}
                 <Control label="Horizontal offset" value={`${style.offsetX}%`}>
-                  <Slider value={[style.offsetX]} min={-40} max={40} onValueChange={([v]) => update("offsetX", v)} />
+                  <Slider value={[style.offsetX]} min={-40} max={40} onValueChange={([v = 0]) => update("offsetX", v)} />
                 </Control>
                 <Control label="Vertical offset" value={`${style.offsetY}%`}>
-                  <Slider value={[style.offsetY]} min={-100} max={100} onValueChange={([v]) => update("offsetY", v)} />
+                  <Slider value={[style.offsetY]} min={-100} max={100} onValueChange={([v = 0]) => update("offsetY", v)} />
                 </Control>
                 <ToggleRow label="Uppercase" checked={style.uppercase} onChange={(v) => update("uppercase", v)} />
                 <ToggleRow label="Drop shadow" checked={style.shadow} onChange={(v) => update("shadow", v)} />

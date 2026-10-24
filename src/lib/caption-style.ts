@@ -96,5 +96,5 @@ export const STYLE_PRESETS: { id: string; name: string; style: Partial<CaptionSt
 ];
 
 export function getFont(id: string): CaptionFont {
-  return FONT_LIBRARY.find((f) => f.id === id) ?? FONT_LIBRARY[0];
+  return FONT_LIBRARY.find((f) => f.id === id) ?? FONT_LIBRARY[0]!;
 }

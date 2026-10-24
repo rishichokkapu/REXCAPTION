@@ -31,6 +31,6 @@ describe("subtitle formatting", () => {
       [0, 2800],
       [3_723_045, 3_725_000],
     ]);
-    expect(translated[1].text).toBe("दुनिया");
+    expect(translated[1]?.text).toBe("दुनिया");
   });
 });

@@ -198,7 +198,7 @@ function ExportPage() {
                   {quality}% · {quality >= 85 ? "Maximum" : quality >= 60 ? "High" : quality >= 35 ? "Balanced" : "Small file"}
                 </span>
               </div>
-              <Slider value={[quality]} min={10} max={100} onValueChange={([v]) => setQuality(v)} />
+              <Slider value={[quality]} min={10} max={100} onValueChange={([v = 0]) => setQuality(v)} />
             </div>
 
             <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
