@@ -16,3 +16,5 @@
 - Sample/preview content lives only in `src/lib/sample-data.ts` so it can be removed cleanly when real data arrives.
 - Shared shell (header/footer/Toaster) is in `src/routes/__root.tsx`; each feature is its own route file.
 - The animated golden background is a framework-free canvas engine in `src/lib/gold-waves/engine.ts`, mounted once in `__root.tsx` via `GoldWaveBackground`; it reads gold colour tokens from CSS, pauses when the tab is hidden, and draws a still frame for reduced motion, so keep page sections free of their own background animations.
+- Background characters come from `src/lib/gold-waves/glyphs.ts`; its `glyphFontsUrl()` loads each script's font subset to exactly those characters, so add new scripts/characters only there.
+- The home headline animation lives in `src/components/home/FlowingHeadline.tsx` with timing utilities in `styles.css`; its stagger constant must match the CSS delay.
