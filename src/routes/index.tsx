@@ -3,6 +3,7 @@ import { ArrowRight, AudioLines, Captions, Download, FileText, Languages, Palett
 
 import { Button } from "@/components/ui/button";
 import { CaptionPreview } from "@/components/editor/CaptionPreview";
+import { FlowingHeadline } from "@/components/home/FlowingHeadline";
 import { SampleBadge } from "@/components/common/NotConnectedNotice";
 import { useSamplePlayback } from "@/hooks/use-sample-playback";
 import { DEFAULT_CAPTION_STYLE } from "@/lib/caption-style";
@@ -55,9 +56,7 @@ function Index() {
             <p className="text-sm tracking-wide text-gold">
               తెలుగు · हिन्दी · தமிழ் · ಕನ್ನಡ · മലയാളം · বাংলা
             </p>
-            <h1 className="font-display text-5xl leading-[0.98] text-foreground sm:text-6xl md:text-7xl lg:text-8xl">
-              Captions that speak <em className="text-gold-gradient">your language.</em>
-            </h1>
+            <FlowingHeadline className="font-display text-5xl leading-[0.98] text-foreground sm:text-6xl md:text-7xl lg:text-8xl" />
             <p className="max-w-xl text-lg text-muted-foreground">
               Write captions, transcribe audio, subtitle videos and translate them — designed first for
               India's languages, ready for the world's.
