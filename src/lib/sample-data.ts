@@ -5,11 +5,11 @@
 import type { Cue } from "./subtitles";
 
 export const SAMPLE_CUES: Cue[] = [
-  { id: 1, start: 0, end: 2800, text: "Welcome back to the channel, everyone." },
-  { id: 2, start: 2800, end: 6100, text: "Today we're cooking a classic Hyderabadi biryani." },
-  { id: 3, start: 6100, end: 9400, text: "The secret is in slow cooking the rice and spices." },
-  { id: 4, start: 9400, end: 12600, text: "Let's start with the marinade for the chicken." },
-  { id: 5, start: 12600, end: 15800, text: "Don't forget to subscribe for more recipes!" },
+  { id: 1, start: 0, end: 2800, text: "Welcome back to the channel, everyone.", speaker: "Priya" },
+  { id: 2, start: 2800, end: 6100, text: "Today we're cooking a classic Hyderabadi biryani.", speaker: "Priya" },
+  { id: 3, start: 6100, end: 9400, text: "The secret is in slow cooking the rice and spices.", speaker: "Arjun" },
+  { id: 4, start: 9400, end: 12600, text: "Let's start with the marinade for the chicken.", speaker: "Priya" },
+  { id: 5, start: 12600, end: 15800, text: "Don't forget to subscribe for more recipes!", speaker: "Priya" },
 ];
 
 /** Hand-written sample translations, index-aligned with SAMPLE_CUES. */
