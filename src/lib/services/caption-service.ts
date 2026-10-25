@@ -6,6 +6,7 @@
  * Currently NO provider is connected: every method rejects with
  * ServiceNotConnectedError and pages show sample previews instead.
  */
+import type { CaptionSettings, OutputKind } from "../caption-settings";
 import type { Cue } from "../subtitles";
 
 export interface TextCaptionRequest {
@@ -26,8 +27,23 @@ export interface TranslateRequest {
   targetLanguages: string[];
 }
 
+export type CaptionSource =
+  | { kind: "text"; text: string }
+  | { kind: "audio" | "video"; file: File };
+
+export interface GenerateCaptionsRequest {
+  source: CaptionSource;
+  /** BCP-47 code or "auto" for detection. */
+  language: string;
+  settings: CaptionSettings;
+  output: OutputKind;
+  signal?: AbortSignal;
+}
+
 export interface CaptionService {
   readonly connected: boolean;
+  /** Caption Studio entry point: returns timed cues for any input kind. */
+  generateCaptions(req: GenerateCaptionsRequest): Promise<Cue[]>;
   generateTextCaptions(req: TextCaptionRequest): Promise<string[]>;
   transcribeAudio(req: MediaRequest): Promise<Cue[]>;
   captionVideo(req: MediaRequest): Promise<Cue[]>;
@@ -48,6 +64,7 @@ const notConnected = (feature: string) => () =>
 
 export const captionService: CaptionService = {
   connected: false,
+  generateCaptions: notConnected("Caption generation"),
   generateTextCaptions: notConnected("Text-to-caption generation"),
   transcribeAudio: notConnected("Audio transcription"),
   captionVideo: notConnected("Video captioning"),
