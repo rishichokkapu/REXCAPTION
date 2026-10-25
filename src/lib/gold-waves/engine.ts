@@ -316,7 +316,7 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
     const script = pick(pool);
     const ch = script && pick(script.chars);
     if (!script || !ch) return;
-    const sizes = isSmall() ? [16, 20, 26] : [20, 28, 38];
+    const sizes = isSmall() ? [18, 22, 28] : [22, 30, 40];
     const size = pick(sizes) ?? 24;
     const sp = glyphSprite(script, ch, size);
     if (!sp) return;
@@ -326,7 +326,7 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
       ribbon: Math.floor(Math.random() * ribbons.length),
       u: fromEdge ? -0.04 : rand(isSmall() ? 0.05 : 0.3, 0.85),
       vu: rand(0.03, 0.065) * (size / 28),
-      off: rand(-2.4, 2.4),
+      off: rand(-3.2, 3.2),
       age: 0,
       life: fromEdge ? rand(11, 16) : rand(6, 10),
       phase: Math.random() * TAU,
@@ -359,7 +359,7 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
       const appear = smooth(0, 1.1, ch.age);
       const dissolve = smooth(ch.life - DISSOLVE, ch.life, ch.age);
       const shimmer = 0.72 + 0.28 * Math.sin(ch.age * 2.6 + ch.phase);
-      const alpha = appear * (1 - dissolve) * shimmer * k * (0.35 + 0.65 * envelope(x));
+      const alpha = appear * (1 - dissolve) * shimmer * k * (0.55 + 0.45 * envelope(x));
       if (alpha <= 0.01) continue;
       const scale = 0.75 + 0.25 * appear + dissolve * 0.25;
       const { img, w: sw, h: sh } = ch.sprite;
@@ -405,10 +405,10 @@ export function createGoldWaves(canvas: HTMLCanvasElement, initial: GoldWaveOpti
     }
     chars = chars.filter((ch) => ch.age < ch.life && ch.u < 1.08);
     spawnIn -= dt;
-    const max = Math.round((isSmall() ? 7 : 16) * opts.intensity);
+    const max = Math.round((isSmall() ? 8 : 20) * opts.intensity);
     if (spawnIn <= 0 && chars.length < max) {
       spawnChar();
-      spawnIn = rand(0.35, 0.8) / Math.max(0.4, opts.intensity);
+      spawnIn = rand(0.25, 0.6) / Math.max(0.4, opts.intensity);
     }
   }
 
