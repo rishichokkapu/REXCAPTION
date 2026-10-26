@@ -19,12 +19,12 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/translate")({
   head: () => ({
     meta: [
-      { title: "Subtitle Translation — Auto Caption Writer AI" },
+      { title: "Subtitle Translation — REXCAPTION" },
       {
         name: "description",
         content: "Translate subtitles into Telugu, Hindi, Tamil and many more languages while keeping every timestamp.",
       },
-      { property: "og:title", content: "Subtitle Translation — Auto Caption Writer AI" },
+      { property: "og:title", content: "Subtitle Translation — REXCAPTION" },
       {
         property: "og:description",
         content: "Multilingual subtitle translation that preserves the original timing.",

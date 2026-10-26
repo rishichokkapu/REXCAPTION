@@ -86,12 +86,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Auto Caption Writer AI" },
+      { title: "REXCAPTION" },
       {
         name: "description",
         content: "Captions, transcripts and subtitles for creators — built first for Indian languages.",
       },
-      { property: "og:title", content: "Auto Caption Writer AI" },
+      { property: "og:title", content: "REXCAPTION" },
       {
         property: "og:description",
         content: "Captions, transcripts and subtitles for creators — built first for Indian languages.",

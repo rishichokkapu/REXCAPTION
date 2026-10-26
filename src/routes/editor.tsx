@@ -29,12 +29,12 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/editor")({
   head: () => ({
     meta: [
-      { title: "Caption Editor — Auto Caption Writer AI" },
+      { title: "Caption Editor — REXCAPTION" },
       {
         name: "description",
         content: "Style captions with fonts, colours, animations, positioning and word-by-word highlighting.",
       },
-      { property: "og:title", content: "Caption Editor — Auto Caption Writer AI" },
+      { property: "og:title", content: "Caption Editor — REXCAPTION" },
       {
         property: "og:description",
         content: "Live caption styling with beginner and advanced modes.",

@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 export function Logo() {
   return (
-    <Link to="/" className="group flex items-center gap-2.5" aria-label="Auto Caption Writer AI home">
+    <Link to="/" className="group flex items-center gap-2.5" aria-label="REXCAPTION home">
       <span className="grid size-9 place-items-center rounded-lg bg-gold-gradient shadow-gold">
         <span className="font-display text-xl leading-none text-primary-foreground">A</span>
       </span>
