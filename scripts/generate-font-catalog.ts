@@ -126,7 +126,12 @@ async function main() {
     .filter((m) => !m.subsets.includes("emoji"))
     .sort((a, b) => a.popularity - b.popularity);
 
-  const latinPrimary = (m: Meta) => m.primaryScript === "" || m.primaryScript === "Latn";
+  // Some popular Latin fonts (e.g. Poppins, Hind) list an Indic primary script but ship full Latin too.
+  const SCRIPT_NAME_RE =
+    /(Telugu|Tamil|Devanagari|Kannada|Malayalam|Bengali|Gujarati|Gurmukhi|Oriya|Odia|Arabic|Urdu|Naskh|Kufi|Nastaliq|Sinhala|Hebrew|Thai|Japanese|Korean|\bJP\b|\bKR\b|\bSC\b|\bTC\b|\bHK\b|Ol Chiki|Meetei)/;
+  const CJK = new Set(["Jpan", "Kore", "Hans", "Hant", "Hira"]);
+  const latinPrimary = (m: Meta) =>
+    m.primaryScript === "" || m.primaryScript === "Latn" || (!CJK.has(m.primaryScript) && !SCRIPT_NAME_RE.test(m.family));
   const latinPick = new Set(all.filter((m) => latinPrimary(m) && m.subsets.includes("latin")).slice(0, LATIN_LIMIT));
   const chosen = all.filter((m) => latinPick.has(m) || m.subsets.some((s) => NON_LATIN.has(s as never)));
 
