@@ -79,7 +79,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 const FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Montserrat:wght@500;700;800;900&family=Bebas+Neue&family=Anton&family=Oswald:wght@500;700&family=Playfair+Display:wght@600;800&family=Noto+Sans+Devanagari:wght@500;700;800&family=Noto+Sans+Telugu:wght@500;700;800&family=Noto+Sans+Tamil:wght@500;700;800&family=Baloo+2:wght@500;700;800&display=swap";
+  "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Montserrat:wght@500;700;800;900&family=Poppins:wght@600;800&family=Caveat:wght@700&family=Roboto+Condensed:wght@700&family=Bebas+Neue&family=Anton&family=Oswald:wght@500;700&family=Playfair+Display:wght@600;800&family=Noto+Sans+Devanagari:wght@500;700;800&family=Noto+Sans+Telugu:wght@500;700;800&family=Noto+Sans+Tamil:wght@500;700;800&family=Baloo+2:wght@500;700;800&display=swap";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({

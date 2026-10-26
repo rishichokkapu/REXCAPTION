@@ -4,7 +4,7 @@ import type { Cue } from "./subtitles";
 
 export interface EditorCue extends Cue {
   /** Per-line style overrides on top of the all-lines style. */
-  style?: Partial<CaptionStyle>;
+  style?: Partial<CaptionStyle> | undefined;
   /** Stacking order when lines overlap in time; higher sits on top. */
   layer?: number;
 }

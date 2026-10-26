@@ -16,10 +16,9 @@ import {
   ANIMATIONS,
   COLOR_PRESETS,
   DEFAULT_CAPTION_STYLE,
-  FONT_LIBRARY,
   STYLE_PRESETS,
+  defaultFontStack,
   type CaptionBackground,
-  type CaptionPosition,
   type CaptionStyle,
 } from "@/lib/caption-style";
 import { SAMPLE_CUES } from "@/lib/sample-data";
@@ -47,6 +46,30 @@ export const Route = createFileRoute("/editor")({
 });
 
 type Mode = "beginner" | "advanced";
+
+/** Fonts loaded in __root.tsx; the full searchable library is still being built. */
+const QUICK_FONTS: { family: string; indic?: boolean }[] = [
+  { family: "Montserrat" },
+  { family: "Bebas Neue" },
+  { family: "Anton" },
+  { family: "Oswald" },
+  { family: "Manrope" },
+  { family: "Poppins" },
+  { family: "Playfair Display" },
+  { family: "Instrument Serif" },
+  { family: "Caveat" },
+  { family: "Roboto Condensed" },
+  { family: "Noto Sans Devanagari", indic: true },
+  { family: "Noto Sans Telugu", indic: true },
+  { family: "Noto Sans Tamil", indic: true },
+  { family: "Baloo 2", indic: true },
+];
+
+const POSITIONS = [
+  { id: "top", label: "Top", y: 12 },
+  { id: "middle", label: "Middle", y: 50 },
+  { id: "bottom", label: "Bottom", y: 85 },
+] as const;
 
 function EditorPage() {
   const [mode, setMode] = useState<Mode>("beginner");
@@ -155,20 +178,21 @@ function EditorPage() {
             <div className="space-y-5">
               <Control label="Font library">
                 <div className="grid max-h-56 grid-cols-2 gap-1.5 overflow-y-auto pr-1">
-                  {FONT_LIBRARY.map((f) => (
+                  {QUICK_FONTS.map((f) => (
                     <button
-                      key={f.id}
+                      key={f.family}
                       type="button"
-                      onClick={() => update("fontId", f.id)}
+                      onClick={() => update("fontFamily", f.family)}
+                      aria-pressed={style.fontFamily === f.family}
                       className={cn(
                         "rounded-lg border px-3 py-2 text-left transition-colors",
-                        style.fontId === f.id ? "border-gold/70 bg-gold/10" : "border-border bg-surface hover:border-gold/40",
+                        style.fontFamily === f.family ? "border-gold/70 bg-gold/10" : "border-border bg-surface hover:border-gold/40",
                       )}
                     >
-                      <span className="block truncate text-base text-foreground" style={{ fontFamily: f.family }}>
-                        {f.category === "Indic" ? "अ ఆ த Aa" : "Aa Caption"}
+                      <span className="block truncate text-base text-foreground" style={{ fontFamily: defaultFontStack(f.family) }}>
+                        {f.indic ? "अ ఆ த Aa" : "Aa Caption"}
                       </span>
-                      <span className="block truncate text-[11px] text-muted-foreground">{f.name}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground">{f.family}</span>
                     </button>
                   ))}
                 </div>
@@ -204,9 +228,9 @@ function EditorPage() {
               </Control>
               <Control label="Position">
                 <div className="grid grid-cols-3 gap-1.5">
-                  {(["top", "middle", "bottom"] as CaptionPosition[]).map((p) => (
-                    <Chip key={p} active={style.position === p} onClick={() => update("position", p)}>
-                      <span className="capitalize">{p}</span>
+                  {POSITIONS.map((p) => (
+                    <Chip key={p.id} active={style.y === p.y} onClick={() => update("y", p.y)}>
+                      {p.label}
                     </Chip>
                   ))}
                 </div>
@@ -250,11 +274,11 @@ function EditorPage() {
                     </Control>
                   </>
                 )}
-                <Control label="Horizontal offset" value={`${style.offsetX}%`}>
-                  <Slider value={[style.offsetX]} min={-40} max={40} onValueChange={([v = 0]) => update("offsetX", v)} />
+                <Control label="Horizontal position" value={`${style.x}%`}>
+                  <Slider value={[style.x]} min={5} max={95} onValueChange={([v = 50]) => update("x", v)} />
                 </Control>
-                <Control label="Vertical offset" value={`${style.offsetY}%`}>
-                  <Slider value={[style.offsetY]} min={-100} max={100} onValueChange={([v = 0]) => update("offsetY", v)} />
+                <Control label="Vertical position" value={`${style.y}%`}>
+                  <Slider value={[style.y]} min={5} max={95} onValueChange={([v = 50]) => update("y", v)} />
                 </Control>
                 <ToggleRow label="Uppercase" checked={style.uppercase} onChange={(v) => update("uppercase", v)} />
                 <ToggleRow label="Drop shadow" checked={style.shadow} onChange={(v) => update("shadow", v)} />
