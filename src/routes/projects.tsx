@@ -15,9 +15,9 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/projects")({
   head: () => ({
     meta: [
-      { title: "My Projects — Auto Caption Writer AI" },
+      { title: "My Projects — REXCAPTION" },
       { name: "description", content: "Your caption project history and saved projects." },
-      { property: "og:title", content: "My Projects — Auto Caption Writer AI" },
+      { property: "og:title", content: "My Projects — REXCAPTION" },
       { property: "og:description", content: "Project history and saved caption projects." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

@@ -17,12 +17,12 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/export")({
   head: () => ({
     meta: [
-      { title: "Export Studio — Auto Caption Writer AI" },
+      { title: "Export Studio — REXCAPTION" },
       {
         name: "description",
         content: "Export SRT and VTT subtitle files and choose video export resolution, FPS, quality and compression.",
       },
-      { property: "og:title", content: "Export Studio — Auto Caption Writer AI" },
+      { property: "og:title", content: "Export Studio — REXCAPTION" },
       {
         property: "og:description",
         content: "SRT, VTT and captioned video export settings.",

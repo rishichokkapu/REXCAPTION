@@ -21,12 +21,12 @@ import { runService } from "@/lib/services/run-service";
 export const Route = createFileRoute("/studio")({
   head: () => ({
     meta: [
-      { title: "Caption Studio — Auto Caption Writer AI" },
+      { title: "Caption Studio — REXCAPTION" },
       {
         name: "description",
         content: "Generate captions from text, transcribe audio, caption videos and turn audio into paragraphs.",
       },
-      { property: "og:title", content: "Caption Studio — Auto Caption Writer AI" },
+      { property: "og:title", content: "Caption Studio — REXCAPTION" },
       {
         property: "og:description",
         content: "Text-to-caption, audio transcription, video captions and audio-to-paragraph in one place.",

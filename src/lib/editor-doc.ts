@@ -1,0 +1,112 @@
+/** Caption Editor document model and pure editing helpers (unit tested). */
+import { FONT_SIZE_RANGE, type CaptionStyle, type PresetStyle } from "./caption-style";
+import type { Cue } from "./subtitles";
+
+export interface EditorCue extends Cue {
+  /** Per-line style overrides on top of the all-lines style. */
+  style?: Partial<CaptionStyle>;
+  /** Stacking order when lines overlap in time; higher sits on top. */
+  layer?: number;
+}
+
+export interface EditorDoc {
+  base: CaptionStyle;
+  cues: EditorCue[];
+}
+
+/** "all" edits every line (bulk); "line" edits only the selected line. */
+export type StyleScope = "all" | "line";
+
+export function resolveStyle(base: CaptionStyle, cue?: EditorCue): CaptionStyle {
+  return cue?.style ? { ...base, ...cue.style } : base;
+}
+
+export function hasOverride(cue?: EditorCue): boolean {
+  return Boolean(cue?.style && Object.keys(cue.style).length > 0);
+}
+
+/**
+ * Applies a style change. Bulk changes update the all-lines style and clear
+ * the same keys from per-line overrides so every line really changes.
+ */
+export function applyStylePatch(
+  doc: EditorDoc,
+  scope: StyleScope,
+  selectedId: number | null,
+  patch: Partial<CaptionStyle>,
+): EditorDoc {
+  if (scope === "line" && selectedId !== null) {
+    return {
+      ...doc,
+      cues: doc.cues.map((c) => (c.id === selectedId ? { ...c, style: { ...c.style, ...patch } } : c)),
+    };
+  }
+  const keys = Object.keys(patch) as (keyof CaptionStyle)[];
+  return {
+    base: { ...doc.base, ...patch },
+    cues: doc.cues.map((c) => {
+      if (!c.style) return c;
+      const style = { ...c.style };
+      keys.forEach((k) => delete style[k]);
+      return { ...c, style: Object.keys(style).length ? style : undefined };
+    }),
+  };
+}
+
+/** Presets change the look only — the caption keeps its position. */
+export function presetPatch(preset: PresetStyle): Partial<CaptionStyle> {
+  const { x: _x, y: _y, ...rest } = preset as Partial<CaptionStyle>;
+  return rest;
+}
+
+export function resetLineStyle(doc: EditorDoc, id: number): EditorDoc {
+  return { ...doc, cues: doc.cues.map((c) => (c.id === id ? { ...c, style: undefined } : c)) };
+}
+
+export function moveLayer(doc: EditorDoc, id: number, delta: 1 | -1): EditorDoc {
+  return {
+    ...doc,
+    cues: doc.cues.map((c) => (c.id === id ? { ...c, layer: Math.max(0, Math.min(9, (c.layer ?? 0) + delta)) } : c)),
+  };
+}
+
+/** Lines visible at `time`, lowest layer first so the top layer renders last. */
+export function activeCues(cues: EditorCue[], time: number): EditorCue[] {
+  return cues
+    .filter((c) => time >= c.start && time < c.end)
+    .sort((a, b) => (a.layer ?? 0) - (b.layer ?? 0));
+}
+
+export function activeWordIndex(cue: Cue, time: number): number {
+  const words = cue.text.split(" ").length;
+  const progress = (time - cue.start) / Math.max(1, cue.end - cue.start);
+  return Math.max(0, Math.min(words - 1, Math.floor(progress * words)));
+}
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+/**
+ * Keeps a caption box inside the frame. `x`/`y` are the box centre and
+ * `w`/`h` its size, all as % of the frame. Oversized boxes are centred.
+ */
+export function clampCenter(x: number, y: number, w: number, h: number): { x: number; y: number } {
+  return {
+    x: w >= 100 ? 50 : clamp(x, w / 2, 100 - w / 2),
+    y: h >= 100 ? 50 : clamp(y, h / 2, 100 - h / 2),
+  };
+}
+
+/** Snaps to the frame's centre lines when within `threshold` %. */
+export function snapToCenter(v: number, threshold = 1.5): { value: number; snapped: boolean } {
+  return Math.abs(v - 50) <= threshold ? { value: 50, snapped: true } : { value: v, snapped: false };
+}
+
+/** Font size after dragging a resize handle from `startDist` to `dist` px from the caption centre. */
+export function scaledFontSize(startSize: number, startDist: number, dist: number): number {
+  const ratio = startDist > 0 ? dist / startDist : 1;
+  return clampFontSize(startSize * ratio);
+}
+
+export function clampFontSize(size: number): number {
+  return Math.round(clamp(size, FONT_SIZE_RANGE.min, FONT_SIZE_RANGE.max));
+}

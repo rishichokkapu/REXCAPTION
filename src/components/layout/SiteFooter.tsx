@@ -26,7 +26,7 @@ export function SiteFooter() {
         </nav>
       </div>
       <div className="border-t border-border/60 py-5 text-center font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-        © {new Date().getFullYear()} Auto Caption Writer AI · Preview build
+        © {new Date().getFullYear()} REXCAPTION · Preview build
       </div>
     </footer>
   );

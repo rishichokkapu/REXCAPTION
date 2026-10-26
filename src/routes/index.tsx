@@ -13,13 +13,13 @@ import { SAMPLE_CUES } from "@/lib/sample-data";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Auto Caption Writer AI — Captions for every Indian language" },
+      { title: "REXCAPTION — Captions for every Indian language" },
       {
         name: "description",
         content:
           "Write captions, transcribe audio, subtitle videos and translate into Telugu, Hindi, Tamil and 50+ languages.",
       },
-      { property: "og:title", content: "Auto Caption Writer AI" },
+      { property: "og:title", content: "REXCAPTION" },
       {
         property: "og:description",
         content: "Captions, transcripts and multilingual subtitles — built first for Indian languages.",
