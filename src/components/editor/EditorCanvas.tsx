@@ -32,6 +32,9 @@ interface EditorCanvasProps {
 }
 
 const round1 = (v: number) => Math.round(v * 10) / 10;
+/** Each drag/resize gets its own history key so it undoes as exactly one step. */
+let gestureCount = 0;
+const nextGesture = (kind: string) => `${kind}-${++gestureCount}`;
 
 export function EditorCanvas({ base, cues, time, selectedId, aspect, onSelect, onPatch, onInteract }: EditorCanvasProps) {
   const frameRef = useRef<HTMLDivElement>(null);
@@ -97,8 +100,8 @@ function CaptionBox({ cue, style, activeWord, selected, frameRef, onSelect, onPa
   const boxRef = useRef<HTMLDivElement>(null);
   const latest = useRef({ style, onPatch });
   latest.current = { style, onPatch };
-  const drag = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
-  const resize = useRef<{ cx: number; cy: number; dist: number; size: number } | null>(null);
+  const drag = useRef<{ px: number; py: number; x: number; y: number; key: string } | null>(null);
+  const resize = useRef<{ cx: number; cy: number; dist: number; size: number; key: string } | null>(null);
 
   /** Box size as % of the frame, measured live. */
   const measure = () => {
@@ -135,7 +138,7 @@ function CaptionBox({ cue, style, activeWord, selected, frameRef, onSelect, onPa
     onSelect();
     onInteract();
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { px: e.clientX, py: e.clientY, x: style.x, y: style.y };
+    drag.current = { px: e.clientX, py: e.clientY, x: style.x, y: style.y, key: nextGesture("move") };
   };
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -146,7 +149,7 @@ function CaptionBox({ cue, style, activeWord, selected, frameRef, onSelect, onPa
     const sy = snapToCenter(d.y + ((e.clientY - d.py) / m.frame.height) * 100);
     const c = clampCenter(sx.value, sy.value, m.w, m.h);
     onGuides({ v: sx.snapped && c.x === 50, h: sy.snapped && c.y === 50 });
-    onPatch({ x: round1(c.x), y: round1(c.y) }, "move");
+    onPatch({ x: round1(c.x), y: round1(c.y) }, d.key);
   };
 
   const endDrag = () => {
@@ -164,20 +167,21 @@ function CaptionBox({ cue, style, activeWord, selected, frameRef, onSelect, onPa
     e.currentTarget.setPointerCapture(e.pointerId);
     const cx = box.left + box.width / 2;
     const cy = box.top + box.height / 2;
-    resize.current = { cx, cy, dist: Math.hypot(e.clientX - cx, e.clientY - cy), size: style.fontSize };
+    resize.current = { cx, cy, dist: Math.hypot(e.clientX - cx, e.clientY - cy), size: style.fontSize, key: nextGesture("size") };
   };
 
   const onHandleMove = (e: PointerEvent<HTMLSpanElement>) => {
     const r = resize.current;
     if (!r) return;
-    onPatch({ fontSize: scaledFontSize(r.size, r.dist, Math.hypot(e.clientX - r.cx, e.clientY - r.cy)) }, "size");
+    onPatch({ fontSize: scaledFontSize(r.size, r.dist, Math.hypot(e.clientX - r.cx, e.clientY - r.cy)) }, r.key);
   };
 
   const onHandleUp = () => {
-    if (!resize.current) return;
+    const r = resize.current;
+    if (!r) return;
     resize.current = null;
-    // A bigger caption may now poke out of the frame; nudge it back in.
-    requestAnimationFrame(() => keepInside("size"));
+    // A bigger caption may now poke out of the frame; nudge it back in (same undo step).
+    requestAnimationFrame(() => keepInside(r.key));
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
