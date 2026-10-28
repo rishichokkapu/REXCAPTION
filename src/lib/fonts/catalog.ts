@@ -142,7 +142,7 @@ export interface FontFilter {
   favorites?: string[];
   recents?: string[];
   /** Families matching this float to the top (e.g. Nastaliq for Urdu). */
-  prefer?: RegExp;
+  prefer?: RegExp | undefined;
 }
 
 export function filterFonts(fonts: FontEntry[], f: FontFilter): FontEntry[] {
