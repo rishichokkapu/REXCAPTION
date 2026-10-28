@@ -241,7 +241,8 @@ function EditorPage() {
               cues={visible}
               time={time}
               selectedId={selectedId}
-              aspect={aspect}
+              ratio={aspect === "16/9" ? 16 / 9 : 9 / 16}
+              safeArea={false}
               onSelect={selectCue}
               onPatch={onCanvasPatch}
               onInteract={() => setPlaying(false)}
@@ -456,7 +457,7 @@ function EditorPage() {
                   <Control label="Vertical position" value={`${current.y}%`}>
                     <Slider value={[current.y]} min={0} max={100} step={0.5} onValueChange={([v = 50]) => patchStyle({ y: v }, "y")} />
                   </Control>
-                  <ToggleRow label="Uppercase" checked={current.uppercase} onChange={(v) => patchStyle({ uppercase: v })} />
+                  <ToggleRow label="Uppercase" checked={current.textCase === "upper"} onChange={(v) => patchStyle({ textCase: v ? "upper" : "none" })} />
                   <ToggleRow label="Drop shadow" checked={current.shadow} onChange={(v) => patchStyle({ shadow: v })} />
                 </div>
               </Panel>
