@@ -110,3 +110,36 @@ export function scaledFontSize(startSize: number, startDist: number, dist: numbe
 export function clampFontSize(size: number): number {
   return Math.round(clamp(size, FONT_SIZE_RANGE.min, FONT_SIZE_RANGE.max));
 }
+
+/** Edits one line's text, timing or speaker; style overrides are untouched. */
+export function updateCue(doc: EditorDoc, id: number, patch: Partial<Omit<Cue, "id">>): EditorDoc {
+  return { ...doc, cues: doc.cues.map((c) => (c.id === id ? { ...c, ...patch } : c)) };
+}
+
+export const NEW_CUE_MS = 2000;
+
+/**
+ * Inserts a new line after `afterId` (or at the end when null), starting
+ * where that line ends. Returns the new document and the new line's id.
+ */
+export function addCueAfter(doc: EditorDoc, afterId: number | null, text = "New caption"): { doc: EditorDoc; id: number } {
+  const id = doc.cues.reduce((m, c) => Math.max(m, c.id), 0) + 1;
+  const idx = afterId === null ? doc.cues.length - 1 : doc.cues.findIndex((c) => c.id === afterId);
+  const anchor = doc.cues[idx];
+  const start = anchor ? anchor.end : 0;
+  const cue: EditorCue = { id, start, end: start + NEW_CUE_MS, text };
+  const cues = [...doc.cues];
+  cues.splice(idx + 1, 0, cue);
+  return { doc: { ...doc, cues }, id };
+}
+
+export function removeCue(doc: EditorDoc, id: number): EditorDoc {
+  return { ...doc, cues: doc.cues.filter((c) => c.id !== id) };
+}
+
+/** Every font family the document uses (all-lines style first). */
+export function usedFontFamilies(doc: EditorDoc): string[] {
+  const set = new Set([doc.base.fontFamily]);
+  doc.cues.forEach((c) => c.style?.fontFamily && set.add(c.style.fontFamily));
+  return [...set];
+}
