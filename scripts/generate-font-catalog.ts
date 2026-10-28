@@ -94,7 +94,25 @@ const CUTE = new Set([
 ]);
 const CUTE_RE = /(Bubble|Candy|Comic|Baloo|Fredoka|Chewy|Gummy|Kids|Cute|Puff|Pop\b|Toy|Cookie|Sweet|Happy|Round|Maru)/;
 const BOLD_RE = /(Black|Heavy|Ultra|Fat|Poster|Gothic One|Mono One)/;
-const CINEMA_RE = /(Condensed|Compressed|Narrow|Cinzel|Stencil|Bungee)/;
+const CINEMA_RE = /(Cinzel|Stencil|Trajan|Bodoni|Abril|Limelight|Marcellus|Six Caps)/;
+const GAMING_RE =
+  /(Orbitron|Audiowide|Russo One|Black Ops|Press Start|Silkscreen|Pixel|VT323|Bungee|Teko|Rajdhani|Chakra Petch|Exo|Oxanium|Michroma|Tomorrow|Wallpoet|Turret|Iceland|Aldrich|Quantico|Goldman|Tektur|Bruno Ace|Electrolize|Share Tech|Nova Square|Krona|Sarpanch|Zen Dots|Syncopate|Righteous|Faster One|Racing Sans|Monoton|Jersey|Micro 5|Tiny5|Workbench|Sixtyfour|Doto|Kode Mono|Major Mono)/;
+const SOCIAL = new Set([
+  "Montserrat", "Poppins", "Anton", "Bebas Neue", "Bangers", "Luckiest Guy", "Lilita One", "Titan One", "Archivo Black",
+  "Rubik", "Kanit", "Permanent Marker", "Bowlby One", "Paytone One", "Passion One", "Chewy", "Fredoka", "League Spartan",
+  "Outfit", "Sora", "Inter", "DM Sans", "Bricolage Grotesque", "Unbounded", "Righteous", "Staatliches", "Oswald",
+  "Barlow", "Barlow Condensed", "Sigmar", "Sigmar One", "Bungee", "Knewave", "Shrikhand", "Lexend", "Manrope",
+  "Plus Jakarta Sans", "Figtree", "Urbanist", "Big Shoulders Display", "Climate Crisis", "Dela Gothic One", "Mochiy Pop One",
+]);
+const ELEGANT_RE =
+  /(Cormorant|Playfair|Bodoni|Cinzel|Marcellus|Prata|Italiana|Tenor Sans|Gloock|DM Serif|Libre Caslon|Great Vibes|Allura|Parisienne|Pinyon|Alex Brush|Tangerine|Italianno|Forum|Bellefair|Gilda|Yeseva|Rozha|Federo|Poiret|Fraunces|Instrument Serif|Castoro|Petit Formal|Monsieur|Mrs Saint|Rouge Script|Herr Von|Cardo|Lustria|Rosarivo|Bona Nova|Corinthia|Luxurious|Ballet|Imperial Script|Pinyon)/;
+const RETRO_RE =
+  /(Monoton|Righteous|Bungee Shade|Shrikhand|Lobster|Pacifico|Rye|Sancreek|Ewert|Smokum|Limelight|Abril|Alfa Slab|Ultra|Holtwood|Graduate|Chicle|Cherry Cream|Faster One|Fascinate|Train One|Rampart|Codystar|Vast Shadow|Diplomata|Special Elite|Courier Prime|Rubik Mono|VT323|Press Start|Silkscreen|Monofett|Wellfleet|Kavoon|Bigelow|Old Standard|Playball|Yellowtail|Damion|Sansita|Oleo|Lily Script|Fugaz|Bevan|Chango|Gravitas|Pirata|Germania|Boogaloo|Coustard|Sail|Berkshire|Arbutus|Bungee Inline|Akaya|Grechen|Rubik Beastly|Rubik Glitch|Rubik Vinyl)/;
+const COMIC_RE = /(Bangers|Comic|Luckiest|Chewy|Boogaloo|Bubblegum|Gochi|Indie Flower|Patrick Hand|Schoolbell|Short Stack|Sniglet|Fredoka|Mochiy|Gaegu|Chicle|Titan One|Sigmar|Knewave|Coiny|Modak|Rubik Bubbles|Rubik Puddles)/;
+const BRUSH_RE =
+  /(Brush|Marker|Kaushan|Rock Salt|Yellowtail|Mrs Sheppards|Sedgwick|Zeyada|Covered By|Reenie|Gloria|Shadows Into|Cedarville|Calligraffitti|Satisfy|Yesteryear|Great Vibes|Dancing Script|Sacramento|Allura|Tangerine|Parisienne|Pinyon|Italianno|Mr Dafoe|Mr De Haviland|Herr Von|Monsieur|Bilbo|Arizonia|Qwigley|Ruthie|Lavishly|Ballet|Birthstone|WindSong|Corinthia|Kolker|Ma Shan Zheng|Zhi Mang Xing|Liu Jian|Long Cang|Yuji|Kalam|Yatra|Amita|Sriracha|Pacifico|Lobster|Cookie|Courgette|Damion|Niconne|Rochester|Meddon|Allison|Ephesis|Licorice|Sassy Frass|Splash|Tapestry|Updock|Vujahday|Waterfall|Whisper|Explora|Fuggles|Hurricane|Ingrid Darling|Inspiration|Island Moments|Love Light|Lovers Quarrel|Moon Dance|Mea Culpa|Ole\b|Puppies Play|Send Flowers|Smooch\b|Twinkle Star|Grey Qo|Estonia|Babylonica|Bonheur Royale)/;
+const CONDENSED_RE =
+  /(Condensed|Compressed|Narrow|Bebas|Anton|Oswald|League Gothic|Fjalla|Teko|Six Caps|Antonio|Pathway Gothic|Big Shoulders|Staatliches|Encode Sans Compressed|Smooch Sans|Mohave|Khand|BenchNine|Yanone|Asap Condensed|Stint Ultra|Saira Extra|Sofia Sans Extra|Pathway Extreme|Bayon|Squada|Tulpen|Wire One|Stick No Bills)/;
 const TRAD_RE =
   /(Fraktur|Gotisch|Blackletter|Uncial|Medieval|IM Fell|Almendra|Tiro|Pirata|Jacquard|Texturina|Cinzel|Marcellus|Rye|Sancreek|Kurale|Yatra|Eczar|Rozha|Martel|Kalam|Amita|Sura|Laila|Old Standard|Cormorant|Spectral|Vollkorn|Alegreya|Grenze|Macondo|Metamorphous|Berkshire|Ewert|Smokum)/;
 
@@ -145,20 +163,26 @@ async function main() {
     if (!latinPick.has(m)) scripts = scripts.filter((s) => NON_LATIN.has(s as never));
     if (scripts.length === 0) return;
 
-    const display = m.classifications.includes("Display") || kind === "d";
+    const f = m.family;
     const tags = new Set<string>();
-    if (kind === "h" || m.classifications.includes("Handwriting")) tags.add("handwritten");
-    if (kind === "s" || kind === "r") tags.add("serifsans");
-    if (FORMAL.has(m.family) || (kind === "r" && !display) || (kind === "s" && rank < 120 && !display)) tags.add("formal");
-    if ((kind === "s" || kind === "r") && !display && rank < 300) tags.add("common");
-    if (BOLD.has(m.family) || BOLD_RE.test(m.family) || (kind === "d" && m.stroke !== null) || (kind === "s" && maxWeight(spec) >= 900 && rank < 150))
+    if (kind === "s") tags.add("sans");
+    if (kind === "r") tags.add("serif");
+    if (kind === "d") tags.add("display");
+    if (kind === "h" || m.classifications.includes("Handwriting")) tags.add("handwriting");
+    if (kind === "m") tags.add("mono");
+    if (BOLD.has(f) || BOLD_RE.test(f) || (kind === "d" && m.stroke !== null) || ((kind === "s" || kind === "d") && maxWeight(spec) >= 900 && rank < 200))
       tags.add("bold");
-    if (kind === "d" && m.stroke === null) tags.add("stylish");
-    if (CINEMATIC.has(m.family) || (CINEMA_RE.test(m.family) && kind !== "h")) tags.add("cinematic");
-    if (MODERN.has(m.family) || kind === "m" || (kind === "s" && m.axes.some((a) => a.tag === "wght") && m.dateAdded >= "2018")) tags.add("modern");
-    if (CUTE.has(m.family) || CUTE_RE.test(m.family)) tags.add("cute");
-    if (!latinPrimary(m) || TRAD_RE.test(m.family)) tags.add("traditional");
-    if (tags.size === 0) tags.add("stylish");
+    if (MODERN.has(f) || (kind === "s" && m.axes.some((a) => a.tag === "wght") && m.dateAdded >= "2018")) tags.add("modern");
+    if (CINEMATIC.has(f) || CINEMA_RE.test(f)) tags.add("cinematic");
+    if (GAMING_RE.test(f)) tags.add("gaming");
+    if (SOCIAL.has(f)) tags.add("social");
+    if (ELEGANT_RE.test(f)) tags.add("elegant");
+    if (RETRO_RE.test(f)) tags.add("retro");
+    if (CUTE.has(f) || CUTE_RE.test(f) || COMIC_RE.test(f)) tags.add("comic");
+    if (BRUSH_RE.test(f) || m.classifications.some((c) => /Calligraph/i.test(c))) tags.add("brush");
+    if (CONDENSED_RE.test(f)) tags.add("condensed");
+    if (!latinPrimary(m) || TRAD_RE.test(f)) tags.add("regional");
+    if (tags.size === 0) tags.add("display");
 
     for (const s of scripts) counts[s] = (counts[s] ?? 0) + 1;
     rows.push(JSON.stringify([m.family, kind, spec, italic ? 1 : 0, scripts.join(" "), [...tags].join(" ")]));
@@ -167,7 +191,7 @@ async function main() {
   const out = `/* eslint-disable */
 // GENERATED by scripts/generate-font-catalog.ts from Google Fonts metadata — do not edit by hand.
 // Rows are sorted by Google Fonts popularity (most popular first).
-// [family, kind (s=sans r=serif d=display h=handwriting m=mono), weights ("min..max" variable or "400;700"), italic, scripts, categories]
+// [family, kind (s=sans r=serif d=display h=handwriting m=mono), weights ("min..max" variable or "400;700"), italic, scripts, categories (ids in src/lib/fonts/catalog.ts)]
 export type FontRow = [string, string, string, 0 | 1, string, string];
 export const FONT_ROWS: FontRow[] = [
 ${rows.join(",\n")},

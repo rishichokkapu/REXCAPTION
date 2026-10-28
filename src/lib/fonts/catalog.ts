@@ -8,28 +8,40 @@ import type { ScriptId } from "./scripts";
 export type FontKind = "sans" | "serif" | "display" | "handwriting" | "mono";
 
 export type FontCategoryId =
-  | "formal"
-  | "common"
-  | "stylish"
-  | "handwritten"
-  | "serifsans"
+  | "sans"
+  | "serif"
+  | "display"
+  | "handwriting"
   | "bold"
-  | "cinematic"
   | "modern"
-  | "cute"
-  | "traditional";
+  | "cinematic"
+  | "gaming"
+  | "social"
+  | "elegant"
+  | "retro"
+  | "comic"
+  | "mono"
+  | "brush"
+  | "condensed"
+  | "regional";
 
 export const FONT_CATEGORIES: { id: FontCategoryId; label: string }[] = [
-  { id: "formal", label: "Formal & professional" },
-  { id: "common", label: "Common & simple" },
-  { id: "stylish", label: "Stylish & decorative" },
-  { id: "handwritten", label: "Handwritten & signature" },
-  { id: "serifsans", label: "Serif & sans-serif" },
-  { id: "bold", label: "Bold & display" },
-  { id: "cinematic", label: "Cinematic & social" },
-  { id: "modern", label: "Modern & minimalist" },
-  { id: "cute", label: "Cute & playful" },
-  { id: "traditional", label: "Traditional & cultural" },
+  { id: "sans", label: "Sans-serif" },
+  { id: "serif", label: "Serif" },
+  { id: "display", label: "Display & decorative" },
+  { id: "handwriting", label: "Handwriting & cursive" },
+  { id: "bold", label: "Bold & extra-bold" },
+  { id: "modern", label: "Minimal & modern" },
+  { id: "cinematic", label: "Cinematic & dramatic" },
+  { id: "gaming", label: "Gaming & esports" },
+  { id: "social", label: "Social media & viral" },
+  { id: "elegant", label: "Elegant & luxury" },
+  { id: "retro", label: "Retro & vintage" },
+  { id: "comic", label: "Comic & playful" },
+  { id: "mono", label: "Monospaced & technical" },
+  { id: "brush", label: "Brush & calligraphy" },
+  { id: "condensed", label: "Condensed & headline" },
+  { id: "regional", label: "Regional & script-specific" },
 ];
 
 export interface FontEntry {
@@ -79,10 +91,17 @@ export function countFontsForScript(script: ScriptId): number {
   return FONTS.filter((f) => supportsScript(f, script)).length;
 }
 
-/** CSS font-family value with script-aware fallbacks. */
-export function fontStack(family: string): string {
+/** CSS font-family value; `fallback` (a script font, see caption-layout) covers glyphs the family lacks. */
+export function fontStack(family: string, fallback?: string): string {
   const generic = GENERIC[getFontEntry(family)?.kind ?? "sans"];
-  return `"${family}", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Tamil", ${generic}`;
+  const extra = fallback && fallback !== family ? `"${fallback}", ` : "";
+  return `"${family}", ${extra}"Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Tamil", ${generic}`;
+}
+
+/** Human-readable weights, e.g. "100–900 (variable)" or "400, 700". */
+export function weightLabel(font: FontEntry): string {
+  if (font.weights.includes("..")) return `${font.weights.replace("..", "–")} variable`;
+  return font.weights.split(";").join(", ");
 }
 
 function weightList(spec: string): number[] {
@@ -142,7 +161,9 @@ export interface FontFilter {
   favorites?: string[];
   recents?: string[];
   /** Families matching this float to the top (e.g. Nastaliq for Urdu). */
-  prefer?: RegExp;
+  prefer?: RegExp | undefined;
+  /** "popular" keeps Google Fonts popularity order; "az" sorts by name. */
+  sort?: "popular" | "az";
 }
 
 export function filterFonts(fonts: FontEntry[], f: FontFilter): FontEntry[] {
@@ -160,6 +181,7 @@ export function filterFonts(fonts: FontEntry[], f: FontFilter): FontEntry[] {
     list = list.filter((font) => font.categories.includes(cat));
   }
   if (q) list = list.filter((font) => font.family.toLowerCase().includes(q));
+  if (f.sort === "az" && f.category !== "recent") list = [...list].sort((a, b) => a.family.localeCompare(b.family));
   if (f.prefer && f.category !== "recent") {
     const re = f.prefer;
     list = [...list].sort((a, b) => Number(re.test(b.family)) - Number(re.test(a.family)));

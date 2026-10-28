@@ -1,6 +1,8 @@
 import previewFrame from "@/assets/preview-frame.jpg";
 import { CaptionText } from "@/components/editor/CaptionText";
+import { FALLBACK_FONT, detectScript } from "@/lib/caption-layout";
 import type { CaptionStyle } from "@/lib/caption-style";
+import { fontStack } from "@/lib/fonts/catalog";
 import { cn } from "@/lib/utils";
 
 interface CaptionPreviewProps {
@@ -13,7 +15,7 @@ interface CaptionPreviewProps {
   className?: string;
 }
 
-/** Read-only caption preview over a sample frame (home page, studio). */
+/** Read-only caption preview over a sample frame (home page, studio, Beginner editor). */
 export function CaptionPreview({ style, text, activeWord, cueKey, aspect = "16/9", className }: CaptionPreviewProps) {
   return (
     <div
@@ -32,10 +34,22 @@ export function CaptionPreview({ style, text, activeWord, cueKey, aspect = "16/9
       />
       {text && (
         <div
-          className="absolute -translate-x-1/2 -translate-y-1/2"
-          style={{ left: `${style.x}%`, top: `${style.y}%`, width: "max-content", maxWidth: `${style.boxWidth}%` }}
+          className="absolute"
+          style={{
+            left: `${style.x}%`,
+            top: `${style.y}%`,
+            width: "max-content",
+            maxWidth: `${style.boxWidth}%`,
+            transform: `translate(-50%, -50%) rotate(${style.rotation ?? 0}deg)`,
+          }}
         >
-          <CaptionText style={style} text={text} activeWord={activeWord} cueKey={cueKey} />
+          <CaptionText
+            style={style}
+            text={text}
+            activeWord={activeWord}
+            cueKey={cueKey}
+            fontStack={fontStack(style.fontFamily, FALLBACK_FONT[detectScript(text)])}
+          />
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { BCP47, countWords, detectScript } from "@/lib/caption-layout";
 import type { Cue } from "@/lib/subtitles";
 
 /** Simulated playback clock over sample cues (UI preview only). */
@@ -18,7 +19,7 @@ export function useSamplePlayback(cues: Cue[], initiallyPlaying = true) {
   const { cue, activeWord, active } = useMemo(() => {
     const found = cues.find((c) => time >= c.start && time < c.end);
     const current: Cue = found ?? cues[0] ?? { id: 0, start: 0, end: 1, text: "" };
-    const words = current.text.split(" ").length;
+    const words = countWords(current.text, BCP47[detectScript(current.text)]);
     const span = Math.max(1, current.end - current.start);
     const progress = (time - current.start) / span;
     return {
