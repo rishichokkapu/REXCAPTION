@@ -70,13 +70,6 @@ export function CueListEditor({
                 {String(n).padStart(2, "0")}
                 {liveIds.has(cue.id) && <span className="size-1.5 rounded-full bg-gold" aria-label="on screen" />}
               </button>
-              <div className="grid min-w-0 flex-1 grid-cols-[1fr_auto_1fr] items-start gap-1.5 sm:max-w-xs">
-                <TimeField label={`Line ${n} start time`} value={cue.start} onCommit={(ms) => onChange(cue.id, { start: ms }, null)} />
-                <span className="pt-1.5 text-xs text-muted-foreground" aria-hidden="true">
-                  →
-                </span>
-                <TimeField label={`Line ${n} end time`} value={cue.end} onCommit={(ms) => onChange(cue.id, { end: ms }, null)} />
-              </div>
               <div className="ml-auto flex items-center">
                 <Button variant="ghost" size="icon" className="size-8" onClick={() => onSelect(cue)} aria-label={`Play from line ${n}`}>
                   <Play />
@@ -96,6 +89,13 @@ export function CueListEditor({
               </div>
             </div>
 
+            <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-start gap-1.5">
+              <TimeField label={`Line ${n} start time`} value={cue.start} onCommit={(ms) => onChange(cue.id, { start: ms }, null)} />
+              <span className="pt-1.5 text-xs text-muted-foreground" aria-hidden="true">
+                →
+              </span>
+              <TimeField label={`Line ${n} end time`} value={cue.end} onCommit={(ms) => onChange(cue.id, { end: ms }, null)} />
+            </div>
             <Textarea
               aria-label={`Line ${n} text`}
               value={cue.text}
