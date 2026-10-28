@@ -1,5 +1,6 @@
 /** Caption Editor document model and pure editing helpers (unit tested). */
 import { FONT_SIZE_RANGE, type CaptionStyle, type PresetStyle } from "./caption-style";
+import { BCP47, countWords, detectScript } from "./caption-layout";
 import type { Cue } from "./subtitles";
 
 export interface EditorCue extends Cue {
@@ -59,6 +60,11 @@ export function presetPatch(preset: PresetStyle): Partial<CaptionStyle> {
   return rest;
 }
 
+/** Changes only the all-lines style; per-line overrides made in Advanced Mode are kept. */
+export function patchBase(doc: EditorDoc, patch: Partial<CaptionStyle>): EditorDoc {
+  return { ...doc, base: { ...doc.base, ...patch } };
+}
+
 export function resetLineStyle(doc: EditorDoc, id: number): EditorDoc {
   return { ...doc, cues: doc.cues.map((c) => (c.id === id ? { ...c, style: undefined } : c)) };
 }
@@ -78,7 +84,7 @@ export function activeCues(cues: EditorCue[], time: number): EditorCue[] {
 }
 
 export function activeWordIndex(cue: Cue, time: number): number {
-  const words = cue.text.split(" ").length;
+  const words = countWords(cue.text, BCP47[detectScript(cue.text)]);
   const progress = (time - cue.start) / Math.max(1, cue.end - cue.start);
   return Math.max(0, Math.min(words - 1, Math.floor(progress * words)));
 }
@@ -89,10 +95,11 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
  * Keeps a caption box inside the frame. `x`/`y` are the box centre and
  * `w`/`h` its size, all as % of the frame. Oversized boxes are centred.
  */
-export function clampCenter(x: number, y: number, w: number, h: number): { x: number; y: number } {
+export function clampCenter(x: number, y: number, w: number, h: number, margin = 0): { x: number; y: number } {
+  const room = 100 - margin * 2;
   return {
-    x: w >= 100 ? 50 : clamp(x, w / 2, 100 - w / 2),
-    y: h >= 100 ? 50 : clamp(y, h / 2, 100 - h / 2),
+    x: w >= room ? 50 : clamp(x, margin + w / 2, 100 - margin - w / 2),
+    y: h >= room ? 50 : clamp(y, margin + h / 2, 100 - margin - h / 2),
   };
 }
 
