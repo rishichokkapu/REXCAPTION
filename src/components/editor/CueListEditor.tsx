@@ -13,6 +13,7 @@ interface CueListEditorProps {
   /** Ids of lines on screen at the playhead. */
   liveIds: Set<number>;
   onSelect: (cue: EditorCue) => void;
+  onPlayFrom: (cue: EditorCue) => void;
   onChange: (id: number, patch: Partial<Omit<Cue, "id">>, key: string | null) => void;
   onAddAfter: (id: number | null) => void;
   onRemove: (id: number) => void;
@@ -25,6 +26,7 @@ export function CueListEditor({
   selectedId,
   liveIds,
   onSelect,
+  onPlayFrom,
   onChange,
   onAddAfter,
   onRemove,
@@ -71,7 +73,7 @@ export function CueListEditor({
                 {liveIds.has(cue.id) && <span className="size-1.5 rounded-full bg-gold" aria-label="on screen" />}
               </button>
               <div className="ml-auto flex items-center">
-                <Button variant="ghost" size="icon" className="size-8" onClick={() => onSelect(cue)} aria-label={`Play from line ${n}`}>
+                <Button variant="ghost" size="icon" className="size-8" onClick={() => onPlayFrom(cue)} aria-label={`Play from line ${n}`}>
                   <Play />
                 </Button>
                 <Button variant="ghost" size="icon" className="size-8" onClick={() => onAddAfter(cue.id)} aria-label={`Add line after ${n}`}>

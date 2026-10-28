@@ -479,6 +479,11 @@ function EditorPage() {
                   selectedId={selectedId}
                   liveIds={liveIds}
                   onSelect={(c) => seekTo(c.id)}
+                  onPlayFrom={(c) => {
+                    setSelectedId(c.id);
+                    setTime(c.start);
+                    setPlaying(true);
+                  }}
                   onChange={(id, p, key) => history.set((d) => updateCue(d, id, p), key)}
                   onAddAfter={addLine}
                   onRemove={(id) => history.set((d) => removeCue(d, id))}
