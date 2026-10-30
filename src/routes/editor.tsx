@@ -1,38 +1,29 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Minus, Pause, Play, Plus, Redo2, RotateCcw, Undo2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Pause, Play, Plus, Redo2, Undo2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import { SampleBadge } from "@/components/common/NotConnectedNotice";
+import { AdvancedStyleControls } from "@/components/editor/AdvancedStyleControls";
+import { BeginnerControls } from "@/components/editor/BeginnerControls";
+import { ScopeButton } from "@/components/editor/controls";
 import { CueListEditor } from "@/components/editor/CueListEditor";
 import { EditorCanvas, type CanvasPatch } from "@/components/editor/EditorCanvas";
 import { FontLibrary } from "@/components/editor/FontLibrary";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useHistory } from "@/hooks/use-history";
 import { useSamplePlayback } from "@/hooks/use-sample-playback";
-import {
-  ANIMATIONS,
-  COLOR_PRESETS,
-  DEFAULT_CAPTION_STYLE,
-  EFFECTS,
-  FONT_SIZE_RANGE,
-  STYLE_PRESETS,
-  type CaptionAlign,
-  type CaptionBackground,
-  type CaptionStyle,
-} from "@/lib/caption-style";
+import { BEGINNER_TEXT_KEYS, DEFAULT_CAPTION_STYLE, type CaptionStyle, type PresetStyle } from "@/lib/caption-style";
 import {
   activeCues,
   addCueAfter,
   applyStylePatch,
-  clampFontSize,
+  hasOverride,
   moveLayer,
+  patchShared,
   presetPatch,
   removeCue,
   resetLineStyle,
@@ -42,7 +33,7 @@ import {
   type EditorDoc,
   type StyleScope,
 } from "@/lib/editor-doc";
-import { availableWeightRange, getFontEntry } from "@/lib/fonts/catalog";
+import { getFontEntry } from "@/lib/fonts/catalog";
 import { loadFont } from "@/lib/fonts/font-loader";
 import { getLanguage } from "@/lib/languages";
 import { SAMPLE_CUES, SAMPLE_TRANSLATIONS } from "@/lib/sample-data";
@@ -55,12 +46,12 @@ export const Route = createFileRoute("/editor")({
       { title: "Caption Editor — REXCAPTION" },
       {
         name: "description",
-        content: "Drag, resize and style captions with 1,000+ fonts, per-line styling, undo and redo, and a live preview.",
+        content: "Style captions in a simple Beginner mode or an Advanced mode with 1,000+ fonts, per-line styling and fine typography.",
       },
       { property: "og:title", content: "Caption Editor — REXCAPTION" },
       {
         property: "og:description",
-        content: "A live caption workspace with a searchable multilingual font library and drag-to-position captions.",
+        content: "A live caption workspace with Beginner and Advanced modes, a multilingual font library and drag-to-position captions.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -70,21 +61,24 @@ export const Route = createFileRoute("/editor")({
 });
 
 type Mode = "beginner" | "advanced";
+type Tab = "fonts" | "style" | "lines";
 
-const POSITIONS = [
-  { id: "top", label: "Top", y: 12 },
-  { id: "middle", label: "Middle", y: 50 },
-  { id: "bottom", label: "Bottom", y: 85 },
-] as const;
-
+const MODE_KEY = "rexcaption:editor-mode";
 const INITIAL_DOC: EditorDoc = { base: DEFAULT_CAPTION_STYLE, cues: SAMPLE_CUES };
+
+const BEGINNER_DEFAULTS = Object.fromEntries(BEGINNER_TEXT_KEYS.map((k) => [k, DEFAULT_CAPTION_STYLE[k]])) as Partial<CaptionStyle>;
+
+const tabClass = "data-[state=active]:bg-accent data-[state=active]:text-gold";
+/** Fades panels in when the mode changes; skipped for reduced motion. */
+const switchAnim = "animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none";
 
 function isTyping(el: EventTarget | null) {
   return el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 }
 
 function EditorPage() {
-  const [mode, setMode] = useState<Mode>("beginner");
+  const [mode, setModeState] = useState<Mode>("beginner");
+  const [tabPref, setTab] = useState<Tab>("style");
   const [aspect, setAspect] = useState<"16/9" | "9/16">("16/9");
   const [language, setLanguage] = useState("en");
   const [scopePref, setScopePref] = useState<StyleScope>("all");
@@ -93,11 +87,27 @@ function EditorPage() {
   const doc = history.state;
   const { playing, setPlaying, time, total, setTime } = useSamplePlayback(doc.cues, false);
 
+  const advanced = mode === "advanced";
+  // The Fonts tab only exists in Advanced Mode.
+  const tab: Tab = !advanced && tabPref === "fonts" ? "style" : tabPref;
+
+  // Remember the last mode (read after hydration so server and browser match).
+  useEffect(() => {
+    const saved = window.localStorage.getItem(MODE_KEY);
+    if (saved === "advanced" || saved === "beginner") setModeState(saved);
+  }, []);
+  const setMode = (m: Mode) => {
+    setModeState(m);
+    window.localStorage.setItem(MODE_KEY, m);
+  };
+
   const selected = doc.cues.find((c) => c.id === selectedId);
-  const scope: StyleScope = scopePref === "line" && selected ? "line" : "all";
+  // Beginner Mode always styles every line; per-line styling is Advanced-only.
+  const scope: StyleScope = advanced && scopePref === "line" && selected ? "line" : "all";
   const current = scope === "line" ? resolveStyle(doc.base, selected) : doc.base;
   const visible = useMemo(() => activeCues(doc.cues, time), [doc.cues, time]);
   const liveIds = useMemo(() => new Set(visible.map((c) => c.id)), [visible]);
+  const ownStyleCount = doc.cues.filter((c) => hasOverride(c)).length;
 
   // Drop a selection whose line was deleted (e.g. after undo of an add).
   useEffect(() => {
@@ -131,7 +141,8 @@ function EditorPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [undo, redo]);
 
-  const patchStyle = useCallback(
+  /** Advanced edits: all lines (bulk) or the selected line only. */
+  const patchAdvanced = useCallback(
     (p: Partial<CaptionStyle>, key: string | null = null) =>
       history.set(
         (d) => applyStylePatch(d, scope, selectedId, p),
@@ -140,13 +151,17 @@ function EditorPage() {
     [history, scope, selectedId],
   );
 
-  const onCanvasPatch: CanvasPatch = (cueId, p, key) =>
-    history.set(
-      (d) => applyStylePatch(d, scope, cueId, p),
-      `style:${scope}:${scope === "line" ? cueId : ""}:${key}`,
-    );
+  /** Beginner edits: the shared style, never erasing per-line looks made in Advanced. */
+  const patchBeginner = useCallback(
+    (p: Partial<CaptionStyle>, key: string | null = null) =>
+      history.set((d) => patchShared(d, null, p), key ? `shared::${key}` : null),
+    [history],
+  );
 
-  const selectCue = (id: number | null) => setSelectedId(id);
+  const onCanvasPatch: CanvasPatch = (cueId, p, key) =>
+    advanced
+      ? history.set((d) => applyStylePatch(d, scope, cueId, p), `style:${scope}:${scope === "line" ? cueId : ""}:${key}`)
+      : history.set((d) => patchShared(d, cueId, p), `shared:${cueId}:${key}`);
 
   const seekTo = (id: number) => {
     const cue = doc.cues.find((c) => c.id === id);
@@ -164,8 +179,7 @@ function EditorPage() {
 
   const sampleLines = SAMPLE_TRANSLATIONS[language];
   const langName = getLanguage(language)?.name ?? language;
-  const font = getFontEntry(current.fontFamily);
-  const weights = font ? availableWeightRange(font) : { min: 400, max: 900 };
+  const lineLabel = selected ? `Line ${doc.cues.indexOf(selected) + 1} only` : "Selected line";
 
   return (
     <>
@@ -176,14 +190,18 @@ function EditorPage() {
             Style every <em className="text-gold-gradient">word.</em>
           </>
         }
-        description="Drag captions on the video, resize them with the corner handles, and every change shows instantly."
+        description={
+          advanced
+            ? "Advanced mode: the full font library, per-line styling and fine typography. Your captions carry over between modes."
+            : "Beginner mode: the essentials. Drag captions on the video, resize them with the corner handles, and every change shows instantly."
+        }
         actions={
           <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)}>
-            <TabsList className="bg-surface p-1">
-              <TabsTrigger value="beginner" className="px-4 data-[state=active]:bg-accent data-[state=active]:text-gold">
+            <TabsList className="bg-surface p-1" aria-label="Editor mode">
+              <TabsTrigger value="beginner" className={cn("px-4", tabClass)}>
                 Beginner
               </TabsTrigger>
-              <TabsTrigger value="advanced" className="px-4 data-[state=active]:bg-accent data-[state=active]:text-gold">
+              <TabsTrigger value="advanced" className={cn("px-4", tabClass)}>
                 Advanced
               </TabsTrigger>
             </TabsList>
@@ -206,10 +224,7 @@ function EditorPage() {
                       type="button"
                       onClick={() => setAspect(a)}
                       aria-pressed={aspect === a}
-                      className={cn(
-                        "rounded px-2 py-1 font-mono text-[11px]",
-                        aspect === a ? "bg-accent text-gold" : "text-muted-foreground",
-                      )}
+                      className={cn("rounded px-2 py-1 font-mono text-[11px]", aspect === a ? "bg-accent text-gold" : "text-muted-foreground")}
                     >
                       {a === "16/9" ? "16:9" : "9:16"}
                     </button>
@@ -219,21 +234,23 @@ function EditorPage() {
             }
           >
             {/* Toolbar */}
-            <div className="mb-3 flex flex-wrap items-center gap-2">
+            <div className="mb-3 flex min-h-8 flex-wrap items-center gap-2">
               <Button variant="subtle" size="sm" onClick={history.undo} disabled={!history.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">
                 <Undo2 /> Undo
               </Button>
               <Button variant="subtle" size="sm" onClick={history.redo} disabled={!history.canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
                 <Redo2 /> Redo
               </Button>
-              <div className="ml-auto flex rounded-md border border-border p-0.5" role="group" aria-label="Apply style changes to">
-                <ScopeButton active={scope === "all"} onClick={() => setScopePref("all")}>
-                  All lines
-                </ScopeButton>
-                <ScopeButton active={scope === "line"} disabled={!selected} onClick={() => setScopePref("line")}>
-                  {selected ? `Line ${doc.cues.indexOf(selected) + 1} only` : "Selected line"}
-                </ScopeButton>
-              </div>
+              {advanced && (
+                <div className={cn("ml-auto flex rounded-md border border-border p-0.5", switchAnim)} role="group" aria-label="Apply style changes to">
+                  <ScopeButton active={scope === "all"} onClick={() => setScopePref("all")}>
+                    All lines
+                  </ScopeButton>
+                  <ScopeButton active={scope === "line"} disabled={!selected} onClick={() => setScopePref("line")}>
+                    {lineLabel}
+                  </ScopeButton>
+                </div>
+              )}
             </div>
 
             <EditorCanvas
@@ -243,7 +260,7 @@ function EditorPage() {
               selectedId={selectedId}
               ratio={aspect === "16/9" ? 16 / 9 : 9 / 16}
               safeArea={false}
-              onSelect={selectCue}
+              onSelect={setSelectedId}
               onPatch={onCanvasPatch}
               onInteract={() => setPlaying(false)}
             />
@@ -265,209 +282,90 @@ function EditorPage() {
               </span>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
-              {scope === "all"
-                ? "Changes apply to every line. Pick “Line only” to style or move just the selected line."
-                : "Changes apply only to the selected line."}{" "}
+              {advanced
+                ? scope === "all"
+                  ? "Changes apply to every line. Pick “Line only” to style or move just the selected line. "
+                  : "Changes apply only to the selected line. "
+                : ""}
               Drag to move · corner handles or Ctrl + scroll to resize · arrow keys nudge.
             </p>
           </Panel>
         </div>
 
         {/* Controls */}
-        <Tabs defaultValue="fonts" className="min-w-0">
-          <TabsList className="grid w-full grid-cols-3 bg-surface p-1">
-            <TabsTrigger value="fonts" className="data-[state=active]:bg-accent data-[state=active]:text-gold">
-              Fonts
-            </TabsTrigger>
-            <TabsTrigger value="style" className="data-[state=active]:bg-accent data-[state=active]:text-gold">
+        <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="min-w-0">
+          <TabsList className={cn("grid w-full bg-surface p-1", advanced ? "grid-cols-3" : "grid-cols-2")}>
+            {advanced && (
+              <TabsTrigger value="fonts" className={tabClass}>
+                Fonts
+              </TabsTrigger>
+            )}
+            <TabsTrigger value="style" className={tabClass}>
               Style
             </TabsTrigger>
-            <TabsTrigger value="lines" className="data-[state=active]:bg-accent data-[state=active]:text-gold">
+            <TabsTrigger value="lines" className={tabClass}>
               Lines · {doc.cues.length}
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="fonts" className="mt-4 space-y-4">
-            <Panel title="Font library" description={`Current: ${current.fontFamily}`}>
-              <FontLibrary
-                value={current.fontFamily}
-                onPick={(family) => patchStyle({ fontFamily: family })}
-                language={language}
-                onLanguageChange={setLanguage}
-              />
-            </Panel>
-            {sampleLines && language !== "en" && (
-              <Panel>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-muted-foreground">
-                    See your font with sample {langName} lines. <SampleBadge label="Hand-written sample" />
-                  </p>
-                  <Button
-                    variant="goldOutline"
-                    size="sm"
-                    onClick={() => history.set((d) => ({ ...d, cues: applyTranslation(d.cues, sampleLines) }))}
-                  >
-                    Use {langName} sample
-                  </Button>
-                </div>
+          {advanced && (
+            <TabsContent value="fonts" className={cn("mt-4 space-y-4", switchAnim)}>
+              <Panel title="Font library" description={`Current: ${current.fontFamily}`}>
+                <FontLibrary
+                  value={current.fontFamily}
+                  onPick={(family) => patchAdvanced({ fontFamily: family })}
+                  language={language}
+                  onLanguageChange={setLanguage}
+                />
               </Panel>
-            )}
-          </TabsContent>
+              {sampleLines && language !== "en" && (
+                <Panel>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm text-muted-foreground">
+                      See your font with sample {langName} lines. <SampleBadge label="Hand-written sample" />
+                    </p>
+                    <Button
+                      variant="goldOutline"
+                      size="sm"
+                      onClick={() => history.set((d) => ({ ...d, cues: applyTranslation(d.cues, sampleLines) }))}
+                    >
+                      Use {langName} sample
+                    </Button>
+                  </div>
+                </Panel>
+              )}
+            </TabsContent>
+          )}
 
-          <TabsContent value="style" className="mt-4 space-y-4">
-            <Panel title="Style presets" description="Presets change the look; captions stay where you put them.">
-              <div className="grid grid-cols-2 gap-2">
-                {STYLE_PRESETS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => patchStyle(presetPatch(p.style))}
-                    className="rounded-lg border border-border bg-surface px-3 py-3 text-left text-sm transition-colors hover:border-gold/50"
-                  >
-                    {p.name}
-                  </button>
-                ))}
-              </div>
-            </Panel>
-
-            <Panel
-              title="Text"
-              action={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
+          <TabsContent value="style" className="mt-4">
+            <div key={mode} className={switchAnim}>
+              {advanced ? (
+                <AdvancedStyleControls
+                  style={current}
+                  onPatch={(p, key) => patchAdvanced(p, key ?? null)}
+                  onPreset={(preset: PresetStyle) => patchAdvanced(presetPatch(preset))}
+                  onReset={() =>
                     scope === "line" && selectedId !== null
                       ? history.set((d) => resetLineStyle(d, selectedId))
-                      : patchStyle(presetPatch(DEFAULT_CAPTION_STYLE))
+                      : patchAdvanced(presetPatch(DEFAULT_CAPTION_STYLE))
                   }
-                >
-                  <RotateCcw /> Reset
-                </Button>
-              }
-            >
-              <div className="space-y-5">
-                <SizeControl value={current.fontSize} onChange={(v) => patchStyle({ fontSize: v }, "size")} />
-                <Control label="Text colour">
-                  <ColorPicker value={current.textColor} onChange={(v) => patchStyle({ textColor: v }, "textColor")} />
-                </Control>
-                <ToggleRow label="Word highlighting" checked={current.highlightWords} onChange={(v) => patchStyle({ highlightWords: v })} />
-                {current.highlightWords && (
-                  <Control label="Highlight colour">
-                    <ColorPicker value={current.highlightColor} onChange={(v) => patchStyle({ highlightColor: v }, "highlightColor")} />
-                  </Control>
-                )}
-              </div>
-            </Panel>
-
-            <Panel title="Animation & position">
-              <div className="space-y-5">
-                <Control label="Animation">
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {ANIMATIONS.map((a) => (
-                      <Chip key={a.id} active={current.animation === a.id} onClick={() => patchStyle({ animation: a.id })}>
-                        {a.label}
-                      </Chip>
-                    ))}
-                  </div>
-                </Control>
-                <Control label="Quick position">
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {POSITIONS.map((p) => (
-                      <Chip key={p.id} active={current.y === p.y && current.x === 50} onClick={() => patchStyle({ x: 50, y: p.y })}>
-                        {p.label}
-                      </Chip>
-                    ))}
-                  </div>
-                </Control>
-              </div>
-            </Panel>
-
-            {mode === "advanced" && (
-              <Panel title="Advanced" description="Fine-tune every detail.">
-                <div className="space-y-5">
-                  <Control label="Font weight" value={String(current.fontWeight)}>
-                    <Slider
-                      value={[Math.min(weights.max, Math.max(weights.min, current.fontWeight))]}
-                      min={weights.min}
-                      max={weights.max}
-                      step={100}
-                      disabled={weights.min === weights.max}
-                      onValueChange={([v = 400]) => patchStyle({ fontWeight: v }, "fontWeight")}
-                    />
-                  </Control>
-                  {font?.italic && <ToggleRow label="Italic" checked={current.italic} onChange={(v) => patchStyle({ italic: v })} />}
-                  <Control label="Alignment">
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {(["left", "center", "right"] as CaptionAlign[]).map((a) => (
-                        <Chip key={a} active={current.align === a} onClick={() => patchStyle({ align: a })}>
-                          <span className="capitalize">{a}</span>
-                        </Chip>
-                      ))}
-                    </div>
-                  </Control>
-                  <Control label="Letter spacing" value={`${(current.letterSpacing / 100).toFixed(2)}em`}>
-                    <Slider value={[current.letterSpacing]} min={-5} max={20} onValueChange={([v = 0]) => patchStyle({ letterSpacing: v }, "letterSpacing")} />
-                  </Control>
-                  <Control label="Line height" value={(current.lineHeight / 100).toFixed(2)}>
-                    <Slider value={[current.lineHeight]} min={80} max={200} step={5} onValueChange={([v = 120]) => patchStyle({ lineHeight: v }, "lineHeight")} />
-                  </Control>
-                  <Control label="Wrap width" value={`${current.boxWidth}%`}>
-                    <Slider value={[current.boxWidth]} min={20} max={100} onValueChange={([v = 88]) => patchStyle({ boxWidth: v }, "boxWidth")} />
-                  </Control>
-                  <Control label="Outline width" value={`${current.strokeWidth}`}>
-                    <Slider value={[current.strokeWidth]} min={0} max={8} onValueChange={([v = 0]) => patchStyle({ strokeWidth: v }, "strokeWidth")} />
-                  </Control>
-                  {current.strokeWidth > 0 && (
-                    <Control label="Outline colour">
-                      <ColorPicker value={current.strokeColor} onChange={(v) => patchStyle({ strokeColor: v }, "strokeColor")} />
-                    </Control>
-                  )}
-                  <Control label="Effect">
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {EFFECTS.map((ef) => (
-                        <Chip key={ef.id} active={current.effect === ef.id} onClick={() => patchStyle({ effect: ef.id })}>
-                          {ef.label}
-                        </Chip>
-                      ))}
-                    </div>
-                  </Control>
-                  <Control label="Background">
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {(["none", "box", "pill"] as CaptionBackground[]).map((b) => (
-                        <Chip key={b} active={current.background === b} onClick={() => patchStyle({ background: b })}>
-                          <span className="capitalize">{b}</span>
-                        </Chip>
-                      ))}
-                    </div>
-                  </Control>
-                  {current.background !== "none" && (
-                    <>
-                      <Control label="Background colour">
-                        <ColorPicker value={current.backgroundColor} onChange={(v) => patchStyle({ backgroundColor: v }, "backgroundColor")} />
-                      </Control>
-                      <Control label="Background opacity" value={`${current.backgroundOpacity}%`}>
-                        <Slider value={[current.backgroundOpacity]} min={0} max={100} onValueChange={([v = 0]) => patchStyle({ backgroundOpacity: v }, "backgroundOpacity")} />
-                      </Control>
-                    </>
-                  )}
-                  <Control label="Horizontal position" value={`${current.x}%`}>
-                    <Slider value={[current.x]} min={0} max={100} step={0.5} onValueChange={([v = 50]) => patchStyle({ x: v }, "x")} />
-                  </Control>
-                  <Control label="Vertical position" value={`${current.y}%`}>
-                    <Slider value={[current.y]} min={0} max={100} step={0.5} onValueChange={([v = 50]) => patchStyle({ y: v }, "y")} />
-                  </Control>
-                  <ToggleRow label="Uppercase" checked={current.textCase === "upper"} onChange={(v) => patchStyle({ textCase: v ? "upper" : "none" })} />
-                  <ToggleRow label="Drop shadow" checked={current.shadow} onChange={(v) => patchStyle({ shadow: v })} />
-                </div>
-              </Panel>
-            )}
+                />
+              ) : (
+                <BeginnerControls
+                  style={doc.base}
+                  onPatch={(p, key) => patchBeginner(p, key ?? null)}
+                  onPreset={(preset) => patchBeginner(presetPatch(preset))}
+                  onReset={() => patchBeginner(BEGINNER_DEFAULTS)}
+                  ownStyleCount={ownStyleCount}
+                />
+              )}
+            </div>
           </TabsContent>
 
           <TabsContent value="lines" className="mt-4">
             <Panel
               title="Caption lines"
-              description="Edit text and timing. Select a line to style or move it on its own."
+              description={advanced ? "Edit text and timing. Select a line to style or move it on its own." : "Edit the words and timing of each caption."}
               action={
                 <Button variant="goldOutline" size="sm" onClick={() => addLine(null)}>
                   <Plus /> Add line
@@ -479,6 +377,7 @@ function EditorPage() {
                   cues={doc.cues}
                   selectedId={selectedId}
                   liveIds={liveIds}
+                  simple={!advanced}
                   onSelect={(c) => seekTo(c.id)}
                   onPlayFrom={(c) => {
                     setSelectedId(c.id);
@@ -497,123 +396,5 @@ function EditorPage() {
         </Tabs>
       </div>
     </>
-  );
-}
-
-/** The one numeric size control; the preview's corner handles edit the same value. */
-function SizeControl({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  const [draft, setDraft] = useState(String(value));
-  useEffect(() => setDraft(String(value)), [value]);
-  const commit = () => {
-    const n = Number(draft);
-    if (Number.isFinite(n) && draft.trim() !== "") onChange(clampFontSize(n));
-    else setDraft(String(value));
-  };
-  return (
-    <Control label="Size">
-      <div className="flex items-center gap-2">
-        <Button variant="subtle" size="icon" onClick={() => onChange(clampFontSize(value - 2))} aria-label="Smaller">
-          <Minus />
-        </Button>
-        <Input
-          type="number"
-          inputMode="numeric"
-          aria-label="Caption size"
-          min={FONT_SIZE_RANGE.min}
-          max={FONT_SIZE_RANGE.max}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => e.key === "Enter" && commit()}
-          className="h-9 w-20 bg-surface text-center font-mono"
-        />
-        <Button variant="subtle" size="icon" onClick={() => onChange(clampFontSize(value + 2))} aria-label="Bigger">
-          <Plus />
-        </Button>
-        <span className="text-xs text-muted-foreground">
-          {FONT_SIZE_RANGE.min}–{FONT_SIZE_RANGE.max}
-        </span>
-      </div>
-    </Control>
-  );
-}
-
-function ScopeButton({ active, disabled, onClick, children }: { active: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-pressed={active}
-      className={cn(
-        "rounded px-2.5 py-1 text-xs transition-colors disabled:opacity-40",
-        active ? "bg-accent text-gold" : "text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Control({ label, value, children }: { label: string; value?: string; children: ReactNode }) {
-  return (
-    <div className="space-y-2.5">
-      <div className="flex items-center justify-between">
-        <Label className="text-xs uppercase tracking-wider text-muted-foreground">{label}</Label>
-        {value && <span className="font-mono text-xs text-gold">{value}</span>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "rounded-lg border px-2 py-2 text-xs transition-colors",
-        active ? "border-gold/70 bg-gold/10 text-gold" : "border-border bg-surface text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function ToggleRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm">
-      {label}
-      <Switch checked={checked} onCheckedChange={onChange} />
-    </label>
-  );
-}
-
-/** User-selected colours are runtime values, so swatches use inline styles. */
-function ColorPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {COLOR_PRESETS.map((c) => (
-        <button
-          key={c}
-          type="button"
-          onClick={() => onChange(c)}
-          aria-label={`Colour ${c}`}
-          aria-pressed={value.toLowerCase() === c.toLowerCase()}
-          className={cn(
-            "size-8 rounded-full border-2 transition-transform hover:scale-110",
-            value.toLowerCase() === c.toLowerCase() ? "border-gold" : "border-border",
-          )}
-          style={{ backgroundColor: c }}
-        />
-      ))}
-      <label className="relative size-8 cursor-pointer overflow-hidden rounded-full border-2 border-dashed border-border" aria-label="Custom colour">
-        <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
-        <span className="grid size-full place-items-center text-xs text-muted-foreground">+</span>
-      </label>
-    </div>
   );
 }

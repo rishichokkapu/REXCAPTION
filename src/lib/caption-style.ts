@@ -124,6 +124,27 @@ export const DEFAULT_CAPTION_STYLE: CaptionStyle = {
 /** Keys a preset may set. Position is never part of a preset, so captions stay where users put them. */
 export type PresetStyle = Partial<Omit<CaptionStyle, "x" | "y">>;
 
+/** Beginner Mode's quick font grid (unchanged set). `sample` shows the font's own script. */
+export const BEGINNER_FONTS: { family: string; sample: string }[] = [
+  { family: "Montserrat", sample: "Aa Caption" },
+  { family: "Bebas Neue", sample: "Aa Caption" },
+  { family: "Anton", sample: "Aa Caption" },
+  { family: "Oswald", sample: "Aa Caption" },
+  { family: "Manrope", sample: "Aa Caption" },
+  { family: "Poppins", sample: "Aa Caption" },
+  { family: "Playfair Display", sample: "Aa Caption" },
+  { family: "Instrument Serif", sample: "Aa Caption" },
+  { family: "Caveat", sample: "Aa Caption" },
+  { family: "Roboto Condensed", sample: "Aa Caption" },
+  { family: "Noto Sans Devanagari", sample: "अ आ इ क" },
+  { family: "Noto Sans Telugu", sample: "అ ఆ ఇ క" },
+  { family: "Noto Sans Tamil", sample: "அ ஆ இ க" },
+  { family: "Baloo 2", sample: "अ आ Aa" },
+];
+
+/** The settings Beginner Mode's Text panel shows; its Reset restores only these. */
+export const BEGINNER_TEXT_KEYS = ["fontFamily", "fontSize", "textColor", "highlightWords", "highlightColor"] as const;
+
 /** Beginner Mode presets (unchanged set). */
 export const STYLE_PRESETS: { id: string; name: string; style: PresetStyle }[] = [
   { id: "gold", name: "Royal Gold", style: { fontFamily: "Montserrat", fontWeight: 800, textColor: "#FFFFFF", highlightColor: "#F5D27A", background: "none", animation: "pop", textCase: "none", effect: "none", strokeWidth: 2 } },

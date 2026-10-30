@@ -65,6 +65,26 @@ export function patchBase(doc: EditorDoc, patch: Partial<CaptionStyle>): EditorD
   return { ...doc, base: { ...doc.base, ...patch } };
 }
 
+/**
+ * Beginner Mode edits. Changes go to the all-lines style, except settings the
+ * given line already has its own value for (set in Advanced Mode): those
+ * change on that line only, so Advanced work is never erased.
+ */
+export function patchShared(doc: EditorDoc, cueId: number | null, patch: Partial<CaptionStyle>): EditorDoc {
+  const cue = cueId === null ? undefined : doc.cues.find((c) => c.id === cueId);
+  const own = cue?.style ?? {};
+  const toLine: Partial<CaptionStyle> = {};
+  const toBase: Partial<CaptionStyle> = {};
+  (Object.keys(patch) as (keyof CaptionStyle)[]).forEach((k) => {
+    Object.assign(k in own ? toLine : toBase, { [k]: patch[k] });
+  });
+  let next = Object.keys(toBase).length ? patchBase(doc, toBase) : doc;
+  if (cue && Object.keys(toLine).length) {
+    next = { ...next, cues: next.cues.map((c) => (c.id === cue.id ? { ...c, style: { ...c.style, ...toLine } } : c)) };
+  }
+  return next;
+}
+
 export function resetLineStyle(doc: EditorDoc, id: number): EditorDoc {
   return { ...doc, cues: doc.cues.map((c) => (c.id === id ? { ...c, style: undefined } : c)) };
 }
