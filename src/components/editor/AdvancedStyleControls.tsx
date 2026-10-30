@@ -92,7 +92,7 @@ export function AdvancedStyleControls({ style: current, onPatch: patchStyle, onP
 
       <Panel title="Fine-tune" description="Professional typography and layout.">
         <div className="space-y-5">
-          <Control label="Font weight" value={String(current.fontWeight)}>
+          <Control label="Font weight" value={weights.min === weights.max ? `${weights.min} (only weight)` : String(current.fontWeight)}>
             <Slider
               value={[Math.min(weights.max, Math.max(weights.min, current.fontWeight))]}
               min={weights.min}
