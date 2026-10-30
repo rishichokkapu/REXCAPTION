@@ -7,6 +7,7 @@ import {
   clampCenter,
   clampFontSize,
   moveLayer,
+  patchShared,
   presetPatch,
   removeCue,
   scaledFontSize,
@@ -85,5 +86,20 @@ describe("caption lines", () => {
     d = { ...d, cues: d.cues.map((c) => ({ ...c, start: 0, end: 5000 })) };
     d = moveLayer(d, 1, 1);
     expect(activeCues(d.cues, 100).map((c) => c.id)).toEqual([2, 1]);
+  });
+});
+
+describe("Beginner mode keeps Advanced work", () => {
+  it("panel edits change the shared style but not a line's own colour", () => {
+    const next = patchShared(doc, null, { textColor: "#00E5FF" });
+    expect(next.base.textColor).toBe("#00E5FF");
+    expect(next.cues[1]!.style).toEqual({ textColor: "#FF0000", fontSize: 30 });
+  });
+
+  it("dragging a line with its own size changes that line's size only", () => {
+    const next = patchShared(doc, 2, { fontSize: 50, y: 40 });
+    expect(next.cues[1]!.style).toEqual({ textColor: "#FF0000", fontSize: 50 });
+    expect(next.base.fontSize).toBe(DEFAULT_CAPTION_STYLE.fontSize);
+    expect(next.base.y).toBe(40);
   });
 });
