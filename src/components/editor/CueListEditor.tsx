@@ -19,6 +19,8 @@ interface CueListEditorProps {
   onRemove: (id: number) => void;
   onLayer: (id: number, delta: 1 | -1) => void;
   onResetStyle: (id: number) => void;
+  /** Beginner Mode: hide per-line style and layer controls (Advanced-only). */
+  simple?: boolean;
 }
 
 export function CueListEditor({
@@ -32,6 +34,7 @@ export function CueListEditor({
   onRemove,
   onLayer,
   onResetStyle,
+  simple = false,
 }: CueListEditorProps) {
   if (cues.length === 0) {
     return (
@@ -108,7 +111,7 @@ export function CueListEditor({
 
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
               {badTiming && <span className="text-destructive">End time must be after start time</span>}
-              {hasOverride(cue) && (
+              {!simple && hasOverride(cue) && (
                 <span className="flex items-center gap-1 text-gold">
                   Own style
                   <button
@@ -120,7 +123,7 @@ export function CueListEditor({
                   </button>
                 </span>
               )}
-              {selected && (
+              {!simple && selected && (
                 <span className="ml-auto flex items-center gap-1 text-muted-foreground">
                   Layer {cue.layer ?? 0}
                   <Button variant="ghost" size="icon" className="size-6" onClick={() => onLayer(cue.id, 1)} aria-label="Bring line forward">
