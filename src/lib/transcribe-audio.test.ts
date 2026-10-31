@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { GROQ_TRANSCRIBE_URL, handleTranscribeRequest } from "./transcribe-audio.server";
 import {
@@ -65,7 +66,7 @@ describe("POST /api/transcribe-audio handler", () => {
     expect(res.status).toBe(200);
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(GROQ_TRANSCRIBE_URL);
-    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer test-key");
+    expect((init.headers as Record<string, string>)["Authorization"]).toBe("Bearer test-key");
     const body = init.body as FormData;
     expect(body.get("model")).toBe("whisper-large-v3-turbo");
     expect(body.get("response_format")).toBe("verbose_json");

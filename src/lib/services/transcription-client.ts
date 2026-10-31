@@ -18,7 +18,7 @@ export class TranscriptionError extends Error {
   }
 }
 
-export async function requestTranscription(req: { file: File; language: string; signal?: AbortSignal }): Promise<TranscriptionResult> {
+export async function requestTranscription(req: { file: File; language: string; signal?: AbortSignal | undefined }): Promise<TranscriptionResult> {
   const fileProblem = validateTranscriptionFile(req.file);
   if (fileProblem) throw new TranscriptionError(fileProblem.code, fileProblem.message);
   const languageProblem = checkTranscriptionLanguage(req.language);
@@ -30,7 +30,7 @@ export async function requestTranscription(req: { file: File; language: string; 
 
   let res: Response;
   try {
-    res = await fetch(TRANSCRIBE_ENDPOINT, { method: "POST", body, signal: req.signal });
+    res = await fetch(TRANSCRIBE_ENDPOINT, { method: "POST", body, signal: req.signal ?? null });
   } catch (err) {
     if (req.signal?.aborted) throw new TranscriptionError("cancelled", "Transcription was cancelled.");
     throw new TranscriptionError("network", "We couldn't upload your file. Check your internet connection and try again.");
