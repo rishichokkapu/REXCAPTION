@@ -1,13 +1,14 @@
 /**
  * Contract for the AI caption backend. The UI only talks to this interface,
- * so a real provider (server functions + AI gateway) can be dropped in later
- * without touching pages.
+ * so real providers can be dropped in without touching pages.
  *
- * Currently NO provider is connected: every method rejects with
- * ServiceNotConnectedError and pages show sample previews instead.
+ * Connected: audio transcription (server endpoint /api/transcribe-audio → Groq Whisper).
+ * Everything else still rejects with ServiceNotConnectedError and pages show sample previews.
  */
 import type { CaptionSettings, OutputKind } from "../caption-settings";
 import type { Cue } from "../subtitles";
+import { segmentsToCues, type TranscriptionResult } from "../transcription";
+import { requestTranscription } from "./transcription-client";
 
 export interface TextCaptionRequest {
   text: string;
@@ -19,6 +20,7 @@ export interface TextCaptionRequest {
 export interface MediaRequest {
   file: File;
   language: string; // "auto" for detection
+  signal?: AbortSignal;
 }
 
 export interface TranslateRequest {
@@ -41,11 +43,13 @@ export interface GenerateCaptionsRequest {
 }
 
 export interface CaptionService {
+  /** True only when every feature has a real provider. */
   readonly connected: boolean;
   /** Caption Studio entry point: returns timed cues for any input kind. */
   generateCaptions(req: GenerateCaptionsRequest): Promise<Cue[]>;
   generateTextCaptions(req: TextCaptionRequest): Promise<string[]>;
-  transcribeAudio(req: MediaRequest): Promise<Cue[]>;
+  /** Real: uploads the audio to the server and returns transcript, language and timed segments. */
+  transcribeAudio(req: MediaRequest): Promise<TranscriptionResult>;
   captionVideo(req: MediaRequest): Promise<Cue[]>;
   audioToParagraph(req: MediaRequest): Promise<string>;
   /** Must return cues with the original start/end timestamps preserved. */
@@ -64,9 +68,15 @@ const notConnected = (feature: string) => () =>
 
 export const captionService: CaptionService = {
   connected: false,
-  generateCaptions: notConnected("Caption generation"),
+  generateCaptions: async (req) => {
+    if (req.source.kind === "audio" && req.output === "captions") {
+      const result = await requestTranscription({ file: req.source.file, language: req.language, signal: req.signal });
+      return segmentsToCues(result.segments);
+    }
+    throw new ServiceNotConnectedError("Caption generation");
+  },
   generateTextCaptions: notConnected("Text-to-caption generation"),
-  transcribeAudio: notConnected("Audio transcription"),
+  transcribeAudio: (req) => requestTranscription(req),
   captionVideo: notConnected("Video captioning"),
   audioToParagraph: notConnected("Audio-to-paragraph conversion"),
   translateCues: notConnected("Subtitle translation"),

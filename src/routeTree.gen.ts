@@ -15,6 +15,7 @@ import { Route as ExportRouteImport } from './routes/export'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as StudioRouteImport } from './routes/studio'
 import { Route as TranslateRouteImport } from './routes/translate'
+import { Route as ApiTranscribeAudioRouteImport } from './routes/api/transcribe-audio'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +47,11 @@ const TranslateRoute = TranslateRouteImport.update({
   path: '/translate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTranscribeAudioRoute = ApiTranscribeAudioRouteImport.update({
+  id: '/api/transcribe-audio',
+  path: '/api/transcribe-audio',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -54,6 +60,7 @@ export interface FileRoutesByFullPath {
   '/projects': typeof ProjectsRoute
   '/studio': typeof StudioRoute
   '/translate': typeof TranslateRoute
+  '/api/transcribe-audio': typeof ApiTranscribeAudioRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -62,6 +69,7 @@ export interface FileRoutesByTo {
   '/projects': typeof ProjectsRoute
   '/studio': typeof StudioRoute
   '/translate': typeof TranslateRoute
+  '/api/transcribe-audio': typeof ApiTranscribeAudioRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -71,13 +79,27 @@ export interface FileRoutesById {
   '/projects': typeof ProjectsRoute
   '/studio': typeof StudioRoute
   '/translate': typeof TranslateRoute
+  '/api/transcribe-audio': typeof ApiTranscribeAudioRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/editor' | '/export' | '/projects' | '/studio' | '/translate'
+    | '/'
+    | '/editor'
+    | '/export'
+    | '/projects'
+    | '/studio'
+    | '/translate'
+    | '/api/transcribe-audio'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/editor' | '/export' | '/projects' | '/studio' | '/translate'
+  to:
+    | '/'
+    | '/editor'
+    | '/export'
+    | '/projects'
+    | '/studio'
+    | '/translate'
+    | '/api/transcribe-audio'
   id:
     | '__root__'
     | '/'
@@ -86,6 +108,7 @@ export interface FileRouteTypes {
     | '/projects'
     | '/studio'
     | '/translate'
+    | '/api/transcribe-audio'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -95,6 +118,7 @@ export interface RootRouteChildren {
   ProjectsRoute: typeof ProjectsRoute
   StudioRoute: typeof StudioRoute
   TranslateRoute: typeof TranslateRoute
+  ApiTranscribeAudioRoute: typeof ApiTranscribeAudioRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -141,6 +165,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TranslateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/transcribe-audio': {
+      id: '/api/transcribe-audio'
+      path: '/api/transcribe-audio'
+      fullPath: '/api/transcribe-audio'
+      preLoaderRoute: typeof ApiTranscribeAudioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -151,6 +182,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProjectsRoute: ProjectsRoute,
   StudioRoute: StudioRoute,
   TranslateRoute: TranslateRoute,
+  ApiTranscribeAudioRoute: ApiTranscribeAudioRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

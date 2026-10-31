@@ -13,5 +13,7 @@
 - [ ] Platform preset collection with preview thumbnails
 - [ ] Caption Studio rebuild (paused earlier when credits ran out; not part of the current request)
 - [ ] Later: styled video export (needs a real renderer); face/logo-aware placement (needs detection)
-- [ ] Later: connect real AI service (captions, transcription, translation, video render)
+- [x] Audio transcription connected (Groq Whisper, server-side key)
+- [ ] Later: connect real AI service (text captions, video captions, audio-to-paragraph, translation, video render)
+- [ ] Later: usage limits for transcription once sign-in exists
 - [ ] Later: sign-in and saved projects
