@@ -14,7 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      transcription_usage: {
+        Row: {
+          audio_seconds: number
+          created_at: string
+          error_code: string | null
+          file_bytes: number
+          file_name: string | null
+          id: string
+          language: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          audio_seconds?: number
+          created_at?: string
+          error_code?: string | null
+          file_bytes?: number
+          file_name?: string | null
+          id?: string
+          language?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          audio_seconds?: number
+          created_at?: string
+          error_code?: string | null
+          file_bytes?: number
+          file_name?: string | null
+          id?: string
+          language?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
