@@ -3,6 +3,7 @@ import { AudioLines, FileText, Sparkles, Type, Video } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { CueList } from "@/components/common/CueList";
+import { AudioTranscriptionTool } from "@/components/studio/AudioTranscriptionTool";
 import { FileDrop } from "@/components/common/FileDrop";
 import { LanguageSelect } from "@/components/common/LanguageSelect";
 import { NotConnectedNotice, SampleBadge } from "@/components/common/NotConnectedNotice";
@@ -76,14 +77,7 @@ function StudioPage() {
             <TextToCaption />
           </TabsContent>
           <TabsContent value="audio">
-            <MediaTool
-              kind="audio"
-              accept="audio/*"
-              hint="MP3, WAV, M4A, AAC · up to 500 MB"
-              action="Transcribe audio"
-              onRun={(file, language) => captionService.transcribeAudio({ file, language })}
-              output={<CueList cues={SAMPLE_CUES} />}
-            />
+            <AudioTranscriptionTool />
           </TabsContent>
           <TabsContent value="video">
             <MediaTool
