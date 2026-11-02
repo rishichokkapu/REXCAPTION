@@ -42,7 +42,17 @@ export type TranscriptionErrorCode =
   | "no-speech"
   | "upstream-error"
   | "network"
-  | "cancelled";
+  | "cancelled"
+  // Video Captions
+  | "unsupported-video"
+  | "video-too-large"
+  | "video-too-long"
+  | "no-audio-track"
+  | "silent-audio"
+  | "extraction-failed";
+
+/** What the uploaded audio came from. "video" = sound extracted from a user's video (or the video itself). */
+export type TranscriptionSource = "audio" | "video";
 
 export interface TranscriptSegment {
   id: number;

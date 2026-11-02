@@ -6,6 +6,7 @@ import {
   type TranscriptionErrorBody,
   type TranscriptionErrorCode,
   type TranscriptionResult,
+  type TranscriptionSource,
 } from "../transcription";
 
 export class TranscriptionError extends Error {
@@ -18,7 +19,12 @@ export class TranscriptionError extends Error {
   }
 }
 
-export async function requestTranscription(req: { file: File; language: string; signal?: AbortSignal | undefined }): Promise<TranscriptionResult> {
+export async function requestTranscription(req: {
+  file: File;
+  language: string;
+  signal?: AbortSignal | undefined;
+  source?: TranscriptionSource;
+}): Promise<TranscriptionResult> {
   const fileProblem = validateTranscriptionFile(req.file);
   if (fileProblem) throw new TranscriptionError(fileProblem.code, fileProblem.message);
   const languageProblem = checkTranscriptionLanguage(req.language);
@@ -27,6 +33,7 @@ export async function requestTranscription(req: { file: File; language: string; 
   const body = new FormData();
   body.append("file", req.file, req.file.name);
   body.append("language", req.language);
+  if (req.source === "video") body.append("source", "video");
 
   let res: Response;
   try {
