@@ -75,7 +75,19 @@ export async function captionVideoFile(req: VideoCaptionRequest): Promise<VideoC
   if (uploadProblem) throw new TranscriptionError(uploadProblem.code, uploadProblem.message);
 
   onStage?.("transcribing");
-  const result = await requestTranscription({ file: upload, language, signal, source: "video" });
+  let result: TranscriptionResult;
+  try {
+    result = await requestTranscription({ file: upload, language, signal, source: "video" });
+  } catch (err) {
+    // When the original video was sent, "unreadable audio" almost always means it has no sound track.
+    if (audioMethod === "original" && err instanceof TranscriptionError && err.code === "unreadable-audio") {
+      throw new TranscriptionError(
+        "no-audio-track",
+        "We couldn't find any sound in this video. Check that it has an audio track, or export it as MP4 (H.264 with AAC audio) and try again.",
+      );
+    }
+    throw err;
+  }
   return {
     ...result,
     videoDuration: metaDuration ?? audioDuration ?? result.duration,
