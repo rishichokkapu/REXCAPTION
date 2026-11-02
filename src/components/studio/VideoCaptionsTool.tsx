@@ -56,11 +56,13 @@ export function VideoCaptionsTool() {
   const [language, setLanguage] = useState("auto");
   const [status, setStatus] = useState<Status>({ state: "idle" });
   const abortRef = useRef<AbortController | null>(null);
+  const pickRef = useRef(0);
 
   const languageError = checkTranscriptionLanguage(language);
   const loading = status.state === "loading";
 
   const pickFile = (f: File | null) => {
+    const pick = ++pickRef.current;
     abortRef.current?.abort();
     setStatus({ state: "idle" });
     setVideoLength(null);
@@ -74,6 +76,7 @@ export function VideoCaptionsTool() {
     setFile(problem ? null : f);
     if (problem) return;
     void readVideoDuration(f).then((seconds) => {
+      if (pick !== pickRef.current) return;
       setVideoLength(seconds);
       const tooLong = validateVideoDuration(seconds);
       if (tooLong) {
