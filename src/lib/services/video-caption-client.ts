@@ -18,7 +18,7 @@ export type VideoStage = "checking" | "extracting" | "transcribing";
 export interface VideoCaptionRequest {
   file: File;
   language: string;
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
   onStage?: (stage: VideoStage) => void;
 }
 
