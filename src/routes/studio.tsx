@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AudioLines, FileText, Sparkles, Type, Video } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { CueList } from "@/components/common/CueList";
 import { AudioTranscriptionTool } from "@/components/studio/AudioTranscriptionTool";
+import { VideoCaptionsTool } from "@/components/studio/VideoCaptionsTool";
 import { FileDrop } from "@/components/common/FileDrop";
 import { LanguageSelect } from "@/components/common/LanguageSelect";
 import { NotConnectedNotice, SampleBadge } from "@/components/common/NotConnectedNotice";
@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { SAMPLE_CUES, SAMPLE_PARAGRAPH, SAMPLE_TEXT_CAPTIONS } from "@/lib/sample-data";
+import { SAMPLE_PARAGRAPH, SAMPLE_TEXT_CAPTIONS } from "@/lib/sample-data";
 import { captionService } from "@/lib/services/caption-service";
 import { runService } from "@/lib/services/run-service";
 
@@ -80,14 +80,7 @@ function StudioPage() {
             <AudioTranscriptionTool />
           </TabsContent>
           <TabsContent value="video">
-            <MediaTool
-              kind="video"
-              accept="video/*"
-              hint="MP4, MOV, MKV, WEBM · up to 2 GB"
-              action="Generate video captions"
-              onRun={(file, language) => captionService.captionVideo({ file, language })}
-              output={<CueList cues={SAMPLE_CUES} />}
-            />
+            <VideoCaptionsTool />
           </TabsContent>
           <TabsContent value="paragraph">
             <MediaTool
