@@ -12,4 +12,9 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    // Pre-bundle at startup so the dev server doesn't discover it mid-session and reload
+    // with mismatched React copies (blank screen: "Cannot read properties of null (reading 'use')").
+    optimizeDeps: { include: ["@supabase/supabase-js"] },
+  },
 });
