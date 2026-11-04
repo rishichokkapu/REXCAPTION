@@ -10,11 +10,29 @@ import {
   validateTranscriptionFile,
 } from "./transcription";
 
-function upload(file: File | null, language?: string) {
+function upload(file: File | null, language?: string, opts: { token?: string | null; source?: string } = {}) {
   const form = new FormData();
   if (file) form.append("file", file);
   if (language) form.append("language", language);
-  return new Request("http://localhost/api/transcribe-audio", { method: "POST", body: form });
+  if (opts.source) form.append("source", opts.source);
+  const token = opts.token === undefined ? "good-token" : opts.token;
+  const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+  return new Request("http://localhost/api/transcribe-audio", { method: "POST", body: form, headers });
+}
+
+/** Fake account store: "good-token" = verified user, "unverified-token" = unverified, anything else = invalid. */
+function fakeUsage({ allowed = true }: { allowed?: boolean } = {}) {
+  return {
+    identify: vi.fn(async (token: string) =>
+      token === "good-token"
+        ? { userId: "u1", verified: true }
+        : token === "unverified-token"
+          ? { userId: "u2", verified: false }
+          : null,
+    ),
+    begin: vi.fn(async () => (allowed ? { allowed: true as const, id: "r1" } : { allowed: false as const, used: 15, limit: 15 })),
+    finish: vi.fn(async () => {}),
+  };
 }
 
 const audio = (name = "clip.mp3", bytes = 10, type = "audio/mpeg") => new File([new Uint8Array(bytes)], name, { type });
@@ -62,7 +80,7 @@ describe("normalization", () => {
 describe("POST /api/transcribe-audio handler", () => {
   it("sends whisper-large-v3-turbo with verbose_json segment timestamps and the key server-side", async () => {
     const fetchImpl = vi.fn(async () => Response.json(groqOk));
-    const res = await handleTranscribeRequest(upload(audio(), "hi"), { apiKey: "test-key", fetchImpl });
+    const res = await handleTranscribeRequest(upload(audio(), "hi"), { apiKey: "test-key", fetchImpl, usage: fakeUsage() });
     expect(res.status).toBe(200);
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(GROQ_TRANSCRIBE_URL);
@@ -78,21 +96,21 @@ describe("POST /api/transcribe-audio handler", () => {
   });
 
   it("rejects a request without a file", async () => {
-    const res = await handleTranscribeRequest(upload(null), { apiKey: "k", fetchImpl: vi.fn() });
+    const res = await handleTranscribeRequest(upload(null), { apiKey: "k", fetchImpl: vi.fn(), usage: fakeUsage() });
     expect(res.status).toBe(400);
     expect((await res.json()).error.code).toBe("missing-file");
   });
 
   it("rejects unsupported file types before calling Groq", async () => {
     const fetchImpl = vi.fn();
-    const res = await handleTranscribeRequest(upload(audio("doc.pdf", 10, "application/pdf")), { apiKey: "k", fetchImpl });
+    const res = await handleTranscribeRequest(upload(audio("doc.pdf", 10, "application/pdf")), { apiKey: "k", fetchImpl, usage: fakeUsage() });
     expect(res.status).toBe(415);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it("reports a missing key without calling Groq", async () => {
     const fetchImpl = vi.fn();
-    const res = await handleTranscribeRequest(upload(audio()), { apiKey: undefined, fetchImpl });
+    const res = await handleTranscribeRequest(upload(audio()), { apiKey: undefined, fetchImpl, usage: fakeUsage() });
     expect(res.status).toBe(503);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
@@ -101,6 +119,7 @@ describe("POST /api/transcribe-audio handler", () => {
     const res = await handleTranscribeRequest(upload(audio()), {
       apiKey: "k",
       fetchImpl: vi.fn(async () => new Response("slow down", { status: 429 })),
+      usage: fakeUsage(),
     });
     expect(res.status).toBe(429);
     expect((await res.json()).error.code).toBe("rate-limited");
@@ -109,7 +128,75 @@ describe("POST /api/transcribe-audio handler", () => {
   it("refuses cross-site browser requests", async () => {
     const req = upload(audio());
     const crossSite = new Request(req, { headers: new Headers({ ...Object.fromEntries(req.headers), "sec-fetch-site": "cross-site" }) });
-    const res = await handleTranscribeRequest(crossSite, { apiKey: "k", fetchImpl: vi.fn() });
+    const res = await handleTranscribeRequest(crossSite, { apiKey: "k", fetchImpl: vi.fn(), usage: fakeUsage() });
     expect(res.status).toBe(403);
+  });
+});
+
+describe("sign-in and free video protection", () => {
+  it("turns away visitors who aren't signed in before calling Groq", async () => {
+    const fetchImpl = vi.fn();
+    const res = await handleTranscribeRequest(upload(audio(), undefined, { token: null }), { apiKey: "k", fetchImpl, usage: fakeUsage() });
+    expect(res.status).toBe(401);
+    expect((await res.json()).error.code).toBe("unauthenticated");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("turns away an invalid or expired sign-in", async () => {
+    const fetchImpl = vi.fn();
+    const res = await handleTranscribeRequest(upload(audio(), undefined, { token: "forged" }), { apiKey: "k", fetchImpl, usage: fakeUsage() });
+    expect(res.status).toBe(401);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("turns away accounts whose email isn't verified", async () => {
+    const fetchImpl = vi.fn();
+    const res = await handleTranscribeRequest(upload(audio(), undefined, { token: "unverified-token" }), { apiKey: "k", fetchImpl, usage: fakeUsage() });
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe("email-not-verified");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("refuses a video once the 15 free videos are used, without calling Groq", async () => {
+    const fetchImpl = vi.fn();
+    const usage = fakeUsage({ allowed: false });
+    const wav = new File([new Uint8Array(10)], "clip.mp4", { type: "video/mp4" });
+    const res = await handleTranscribeRequest(upload(wav, undefined, { source: "video" }), { apiKey: "k", fetchImpl, usage });
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error.code).toBe("quota-exceeded");
+    expect(body.error.message).toMatch(/15 free videos/);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("records a successful video run as success (it uses a free video)", async () => {
+    const usage = fakeUsage();
+    const clip = new File([new Uint8Array(10)], "clip.mp4", { type: "video/mp4" });
+    const res = await handleTranscribeRequest(upload(clip, undefined, { source: "video" }), {
+      apiKey: "k",
+      fetchImpl: vi.fn(async () => Response.json(groqOk)),
+      usage,
+    });
+    expect(res.status).toBe(200);
+    expect(usage.begin).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", source: "video" }));
+    expect(usage.finish).toHaveBeenCalledWith("r1", expect.objectContaining({ status: "success" }));
+  });
+
+  it("records a failed run as failed, so it doesn't use a free video", async () => {
+    const usage = fakeUsage();
+    const clip = new File([new Uint8Array(10)], "clip.mp4", { type: "video/mp4" });
+    const res = await handleTranscribeRequest(upload(clip, undefined, { source: "video" }), {
+      apiKey: "k",
+      fetchImpl: vi.fn(async () => new Response("bad", { status: 500 })),
+      usage,
+    });
+    expect(res.status).toBe(502);
+    expect(usage.finish).toHaveBeenCalledWith("r1", expect.objectContaining({ status: "failed", errorCode: "upstream-error" }));
+  });
+
+  it("logs audio runs as audio, which never count toward the video limit", async () => {
+    const usage = fakeUsage();
+    await handleTranscribeRequest(upload(audio()), { apiKey: "k", fetchImpl: vi.fn(async () => Response.json(groqOk)), usage });
+    expect(usage.begin).toHaveBeenCalledWith(expect.objectContaining({ source: "audio" }));
   });
 });
