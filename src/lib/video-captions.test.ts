@@ -24,8 +24,18 @@ function videoUpload(file: File, language = "auto") {
   form.append("file", file);
   form.append("language", language);
   form.append("source", "video");
-  return new Request("http://localhost/api/transcribe-audio", { method: "POST", body: form });
+  return new Request("http://localhost/api/transcribe-audio", {
+    method: "POST",
+    body: form,
+    headers: { Authorization: "Bearer good-token" },
+  });
 }
+
+const usage = () => ({
+  identify: vi.fn(async () => ({ userId: "u1", verified: true })),
+  begin: vi.fn(async () => ({ allowed: true as const, id: "r1" })),
+  finish: vi.fn(async () => {}),
+});
 
 const wavFile = (seconds: number, rate = EXTRACT_SAMPLE_RATE) =>
   new File([encodeWav(new Float32Array(Math.round(seconds * rate)).fill(0.2), rate)], "clip-audio.wav", { type: "audio/wav" });
@@ -72,19 +82,19 @@ describe("audio extraction helpers", () => {
 describe("video uploads to /api/transcribe-audio", () => {
   it("transcribes extracted video audio and keeps segment timestamps", async () => {
     const fetchImpl = vi.fn(async () => Response.json(groqOk));
-    const res = await handleTranscribeRequest(videoUpload(wavFile(2)), { apiKey: "k", fetchImpl });
+    const res = await handleTranscribeRequest(videoUpload(wavFile(2)), { apiKey: "k", fetchImpl, usage: usage() });
     expect(res.status).toBe(200);
     expect((await res.json()).segments[0]).toEqual({ id: 1, start: 0.5, end: 2, text: "Hello there." });
   });
   it("passes the chosen spoken language to Whisper", async () => {
     const fetchImpl = vi.fn(async () => Response.json(groqOk));
-    await handleTranscribeRequest(videoUpload(wavFile(1), "te"), { apiKey: "k", fetchImpl });
+    await handleTranscribeRequest(videoUpload(wavFile(1), "te"), { apiKey: "k", fetchImpl, usage: usage() });
     const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect((init.body as FormData).get("language")).toBe("te");
   });
   it("rejects extracted audio longer than 12 minutes without calling Groq", async () => {
     const fetchImpl = vi.fn();
-    const res = await handleTranscribeRequest(videoUpload(wavFile(VIDEO_MAX_SECONDS + 5, 8000)), { apiKey: "k", fetchImpl });
+    const res = await handleTranscribeRequest(videoUpload(wavFile(VIDEO_MAX_SECONDS + 5, 8000)), { apiKey: "k", fetchImpl, usage: usage() });
     expect(res.status).toBe(413);
     expect((await res.json()).error.code).toBe("video-too-long");
     expect(fetchImpl).not.toHaveBeenCalled();
@@ -92,14 +102,14 @@ describe("video uploads to /api/transcribe-audio", () => {
   it("rejects a fake WAV without calling Groq", async () => {
     const fetchImpl = vi.fn();
     const fake = new File([new Uint8Array(100)], "x.wav", { type: "audio/wav" });
-    const res = await handleTranscribeRequest(videoUpload(fake), { apiKey: "k", fetchImpl });
+    const res = await handleTranscribeRequest(videoUpload(fake), { apiKey: "k", fetchImpl, usage: usage() });
     expect(res.status).toBe(422);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
   it("accepts an original MP4 when the browser couldn't extract the sound", async () => {
     const fetchImpl = vi.fn(async () => Response.json(groqOk));
     const mp4 = new File([new Uint8Array(100)], "clip.mp4", { type: "video/mp4" });
-    const res = await handleTranscribeRequest(videoUpload(mp4), { apiKey: "k", fetchImpl });
+    const res = await handleTranscribeRequest(videoUpload(mp4), { apiKey: "k", fetchImpl, usage: usage() });
     expect(res.status).toBe(200);
   });
 });

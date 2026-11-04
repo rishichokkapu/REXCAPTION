@@ -10,16 +10,28 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as EditorRouteImport } from './routes/editor'
 import { Route as ExportRouteImport } from './routes/export'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as StudioRouteImport } from './routes/studio'
 import { Route as TranslateRouteImport } from './routes/translate'
+import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as ApiTranscribeAudioRouteImport } from './routes/api/transcribe-audio'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EditorRoute = EditorRouteImport.update({
@@ -47,6 +59,11 @@ const TranslateRoute = TranslateRouteImport.update({
   path: '/translate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ApiTranscribeAudioRoute = ApiTranscribeAudioRouteImport.update({
   id: '/api/transcribe-audio',
   path: '/api/transcribe-audio',
@@ -55,64 +72,80 @@ const ApiTranscribeAudioRoute = ApiTranscribeAudioRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
   '/editor': typeof EditorRoute
   '/export': typeof ExportRoute
   '/projects': typeof ProjectsRoute
   '/studio': typeof StudioRoute
   '/translate': typeof TranslateRoute
+  '/account': typeof AuthenticatedAccountRoute
   '/api/transcribe-audio': typeof ApiTranscribeAudioRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
   '/editor': typeof EditorRoute
   '/export': typeof ExportRoute
   '/projects': typeof ProjectsRoute
   '/studio': typeof StudioRoute
   '/translate': typeof TranslateRoute
+  '/account': typeof AuthenticatedAccountRoute
   '/api/transcribe-audio': typeof ApiTranscribeAudioRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/auth': typeof AuthRoute
   '/editor': typeof EditorRoute
   '/export': typeof ExportRoute
   '/projects': typeof ProjectsRoute
   '/studio': typeof StudioRoute
   '/translate': typeof TranslateRoute
+  '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/api/transcribe-audio': typeof ApiTranscribeAudioRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/auth'
     | '/editor'
     | '/export'
     | '/projects'
     | '/studio'
     | '/translate'
+    | '/account'
     | '/api/transcribe-audio'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/auth'
     | '/editor'
     | '/export'
     | '/projects'
     | '/studio'
     | '/translate'
+    | '/account'
     | '/api/transcribe-audio'
   id:
     | '__root__'
     | '/'
+    | '/_authenticated'
+    | '/auth'
     | '/editor'
     | '/export'
     | '/projects'
     | '/studio'
     | '/translate'
+    | '/_authenticated/account'
     | '/api/transcribe-audio'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AuthRoute: typeof AuthRoute
   EditorRoute: typeof EditorRoute
   ExportRoute: typeof ExportRoute
   ProjectsRoute: typeof ProjectsRoute
@@ -128,6 +161,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/editor': {
@@ -165,6 +212,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TranslateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/account': {
+      id: '/_authenticated/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AuthenticatedAccountRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/transcribe-audio': {
       id: '/api/transcribe-audio'
       path: '/api/transcribe-audio'
@@ -175,8 +229,21 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAccountRoute: AuthenticatedAccountRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AuthRoute: AuthRoute,
   EditorRoute: EditorRoute,
   ExportRoute: ExportRoute,
   ProjectsRoute: ProjectsRoute,

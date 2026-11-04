@@ -49,7 +49,12 @@ export type TranscriptionErrorCode =
   | "video-too-long"
   | "no-audio-track"
   | "silent-audio"
-  | "extraction-failed";
+  | "extraction-failed"
+  // Accounts and free videos
+  | "unauthenticated"
+  | "email-not-verified"
+  | "quota-exceeded"
+  | "usage-unavailable";
 
 /** What the uploaded audio came from. "video" = sound extracted from a user's video (or the video itself). */
 export type TranscriptionSource = "audio" | "video";
