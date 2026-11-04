@@ -1,6 +1,10 @@
 import { AlertTriangle, CheckCircle2, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
+import { useQueryClient } from "@tanstack/react-query";
+
+import { useAuth } from "@/components/auth/AuthProvider";
+import { SignInRequired } from "@/components/auth/SignInRequired";
 import { CueList } from "@/components/common/CueList";
 import { FileDrop } from "@/components/common/FileDrop";
 import { LanguageSelect } from "@/components/common/LanguageSelect";
@@ -11,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_CAPTION_SETTINGS, formatBytes } from "@/lib/caption-settings";
 import { SAMPLE_CUES } from "@/lib/sample-data";
+import { accountUsageKey } from "@/hooks/use-account-usage";
 import { captionService } from "@/lib/services/caption-service";
 import { TranscriptionError } from "@/lib/services/transcription-client";
 import { formatDuration } from "@/lib/subtitles";
@@ -49,6 +54,9 @@ export function AudioTranscriptionTool() {
   const [language, setLanguage] = useState("auto");
   const [status, setStatus] = useState<Status>({ state: "idle" });
   const abortRef = useRef<AbortController | null>(null);
+  const { user, ready } = useAuth();
+  const queryClient = useQueryClient();
+  const signedOut = ready && !user;
 
   const languageError = checkTranscriptionLanguage(language);
   const loading = status.state === "loading";
@@ -79,6 +87,8 @@ export function AudioTranscriptionTool() {
       const message =
         err instanceof TranscriptionError || err instanceof Error ? err.message : "Something went wrong. Please try again.";
       setStatus({ state: "error", message });
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: accountUsageKey(user?.id) });
     }
   };
 
@@ -116,12 +126,13 @@ export function AudioTranscriptionTool() {
             Speaker labels aren't available with this transcription service yet. Punctuation is added automatically.
           </p>
 
+          {signedOut && <SignInRequired action="transcribe audio" />}
           <div className="flex gap-2">
             <Button
               variant="gold"
               size="lg"
               className="flex-1"
-              disabled={!file || Boolean(languageError) || loading}
+              disabled={!file || Boolean(languageError) || loading || !user}
               aria-busy={loading}
               onClick={transcribe}
             >

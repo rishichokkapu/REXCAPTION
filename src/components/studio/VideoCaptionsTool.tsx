@@ -1,6 +1,11 @@
 import { AlertTriangle, CheckCircle2, Film, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+
+import { useAuth } from "@/components/auth/AuthProvider";
+import { SignInRequired } from "@/components/auth/SignInRequired";
 import { CueList } from "@/components/common/CueList";
 import { FileDrop } from "@/components/common/FileDrop";
 import { LanguageSelect } from "@/components/common/LanguageSelect";
@@ -11,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_CAPTION_SETTINGS, formatBytes } from "@/lib/caption-settings";
 import { readVideoDuration } from "@/lib/media/extract-video-audio";
+import { accountUsageKey, useAccountUsage } from "@/hooks/use-account-usage";
 import { captionService } from "@/lib/services/caption-service";
 import { TranscriptionError } from "@/lib/services/transcription-client";
 import type { VideoCaptionResult, VideoStage } from "@/lib/services/video-caption-client";
@@ -57,6 +63,12 @@ export function VideoCaptionsTool() {
   const [status, setStatus] = useState<Status>({ state: "idle" });
   const abortRef = useRef<AbortController | null>(null);
   const pickRef = useRef(0);
+  const { user, ready } = useAuth();
+  const queryClient = useQueryClient();
+  const usage = useAccountUsage(user?.id);
+  const allowance = usage.data?.allowance ?? null;
+  const signedOut = ready && !user;
+  const outOfVideos = Boolean(allowance && !allowance.unlimited && allowance.remaining <= 0);
 
   const languageError = checkTranscriptionLanguage(language);
   const loading = status.state === "loading";
@@ -106,6 +118,8 @@ export function VideoCaptionsTool() {
       const message =
         err instanceof TranscriptionError || err instanceof Error ? err.message : "Something went wrong. Please try again.";
       setStatus({ state: "error", message });
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: accountUsageKey(user?.id) });
     }
   };
 
@@ -152,12 +166,32 @@ export function VideoCaptionsTool() {
             Speaker labels aren't available with this transcription service yet. Punctuation is added automatically.
           </p>
 
+          {signedOut && <SignInRequired action="caption videos" />}
+          {user && allowance && (
+            <p className="text-sm text-muted-foreground" data-testid="videos-left">
+              {allowance.unlimited ? (
+                <>Unlimited videos (owner account)</>
+              ) : (
+                <>
+                  <span className="font-semibold text-gold">{allowance.remaining}</span> of {allowance.limit} free videos left ·{" "}
+                  <Link to="/account" className="text-gold hover:underline">
+                    My account
+                  </Link>
+                </>
+              )}
+            </p>
+          )}
+          {outOfVideos && (
+            <p role="status" className="rounded-xl border border-gold/25 bg-gold/5 px-4 py-3 text-sm text-muted-foreground">
+              You've used all {allowance?.limit} free videos on this account. Audio Transcription is still available.
+            </p>
+          )}
           <div className="flex gap-2">
             <Button
               variant="gold"
               size="lg"
               className="flex-1"
-              disabled={!file || Boolean(languageError) || loading}
+              disabled={!file || Boolean(languageError) || loading || !user || outOfVideos}
               aria-busy={loading}
               onClick={generate}
             >
