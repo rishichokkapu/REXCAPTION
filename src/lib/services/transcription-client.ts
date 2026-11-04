@@ -1,4 +1,5 @@
-/** Browser-side caller for the secure /api/transcribe-audio endpoint. */
+/** Browser-side caller for the secure /api/transcribe-audio endpoint. Sends the visitor's sign-in token. */
+import { supabase } from "@/integrations/supabase/client";
 import {
   TRANSCRIBE_ENDPOINT,
   checkTranscriptionLanguage,
@@ -30,6 +31,10 @@ export async function requestTranscription(req: {
   const languageProblem = checkTranscriptionLanguage(req.language);
   if (languageProblem) throw new TranscriptionError("unsupported-language", languageProblem);
 
+  const { data: auth } = await supabase.auth.getSession();
+  const token = auth.session?.access_token;
+  if (!token) throw new TranscriptionError("unauthenticated", "Please sign in to use transcription.");
+
   const body = new FormData();
   body.append("file", req.file, req.file.name);
   body.append("language", req.language);
@@ -37,7 +42,12 @@ export async function requestTranscription(req: {
 
   let res: Response;
   try {
-    res = await fetch(TRANSCRIBE_ENDPOINT, { method: "POST", body, signal: req.signal ?? null });
+    res = await fetch(TRANSCRIBE_ENDPOINT, {
+      method: "POST",
+      body,
+      headers: { Authorization: `Bearer ${token}` },
+      signal: req.signal ?? null,
+    });
   } catch (err) {
     if (req.signal?.aborted) throw new TranscriptionError("cancelled", "Transcription was cancelled.");
     throw new TranscriptionError("network", "We couldn't upload your file. Check your internet connection and try again.");

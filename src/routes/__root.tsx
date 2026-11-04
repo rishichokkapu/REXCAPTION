@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { AuthProvider } from "@/components/auth/AuthProvider";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { Toaster } from "@/components/ui/sonner";
@@ -138,6 +139,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <AuthProvider>
       <div className="relative isolate flex min-h-screen flex-col">
         <GoldWaveBackground />
         <SiteHeader />
@@ -148,6 +150,7 @@ function RootComponent() {
         <SiteFooter />
       </div>
       <Toaster position="bottom-right" />
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

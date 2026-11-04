@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { Menu } from "lucide-react";
 import { useState } from "react";
 
+import { AccountButton } from "@/components/auth/AccountButton";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Logo } from "./Logo";
@@ -9,6 +11,7 @@ import { NAV_ITEMS } from "./nav-items";
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const { user } = useAuth();
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-xl">
@@ -29,6 +32,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <AccountButton />
           <Button variant="gold" size="sm" asChild className="hidden sm:inline-flex">
             <Link to="/studio">Get Started</Link>
           </Button>
@@ -57,11 +61,22 @@ export function SiteHeader() {
                   </Link>
                 ))}
               </nav>
-              <div className="mt-6 px-4">
+              <div className="mt-6 space-y-2 px-4">
                 <Button variant="gold" className="w-full" asChild>
                   <Link to="/studio" onClick={() => setOpen(false)}>
                     Get Started
                   </Link>
+                </Button>
+                <Button variant="goldOutline" className="w-full" asChild>
+                  {user ? (
+                    <Link to="/account" onClick={() => setOpen(false)}>
+                      My account
+                    </Link>
+                  ) : (
+                    <Link to="/auth" search={{ mode: "signin" }} onClick={() => setOpen(false)}>
+                      Sign in
+                    </Link>
+                  )}
                 </Button>
               </div>
             </SheetContent>
