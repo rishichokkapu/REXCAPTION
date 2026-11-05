@@ -16,7 +16,7 @@ function upload(file: File | null, language?: string, opts: { token?: string | n
   if (language) form.append("language", language);
   if (opts.source) form.append("source", opts.source);
   const token = opts.token === undefined ? "good-token" : opts.token;
-  const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
   return new Request("http://localhost/api/transcribe-audio", { method: "POST", body: form, headers });
 }
 
