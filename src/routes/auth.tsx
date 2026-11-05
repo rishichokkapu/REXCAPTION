@@ -16,9 +16,9 @@ import { safeRedirect } from "@/lib/account";
 type Mode = "signin" | "signup";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: Record<string, unknown>): { mode?: Mode; redirect?: string } => ({
-    mode: search.mode === "signup" ? "signup" : search.mode === "signin" ? "signin" : undefined,
-    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+  validateSearch: (search: Record<string, unknown>): { mode?: Mode | undefined; redirect?: string | undefined } => ({
+    mode: search["mode"] === "signup" ? "signup" : search["mode"] === "signin" ? "signin" : undefined,
+    redirect: typeof search["redirect"] === "string" ? search["redirect"] : undefined,
   }),
   head: () => ({
     meta: [
@@ -38,7 +38,7 @@ const REDIRECT_KEY = "rexcaption-after-sign-in";
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 60;
 
-function friendlyError(err: { code?: string; message?: string } | null | undefined): string {
+function friendlyError(err: { code?: string | undefined; message?: string | undefined } | null | undefined): string {
   switch (err?.code) {
     case "invalid_credentials":
       return "That email and password don't match. Check them and try again.";
