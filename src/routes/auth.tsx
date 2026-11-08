@@ -35,7 +35,15 @@ export const Route = createFileRoute("/auth")({
 });
 
 const REDIRECT_KEY = "rexcaption-after-sign-in";
+/**
+ * The standard sign-up email contains a secure verification link only. Branded sign-up
+ * emails (which need the site's own email domain) can also show a 6-digit code; turn this
+ * on once that email includes the code.
+ */
+const VERIFICATION_CODE_IN_EMAIL = false;
 const CODE_LENGTH = 6;
+/** Where the verification link returns to. The site's main address is always allowed. */
+const EMAIL_REDIRECT = () => window.location.origin;
 const RESEND_SECONDS = 60;
 
 function friendlyError(err: { code?: string | undefined; message?: string | undefined } | null | undefined): string {
@@ -65,6 +73,7 @@ function AuthPage() {
   const { user, ready } = useAuth();
   const [mode, setMode] = useState<Mode>(search.mode ?? "signin");
   const [verifyEmail, setVerifyEmail] = useState<string | null>(null);
+  const [lastEmail, setLastEmail] = useState("");
 
   // Remember where to go after sign-in (also survives the Google redirect).
   useEffect(() => {
@@ -88,14 +97,24 @@ function AuthPage() {
         </h1>
         <p className="text-sm text-muted-foreground">
           {verifyEmail
-            ? "Enter the code we sent to finish verifying your account."
+            ? VERIFICATION_CODE_IN_EMAIL
+              ? "Enter the code we sent to finish verifying your account."
+              : "Click the link we emailed you to verify your account."
             : "Verified accounts get 15 free video captions."}
         </p>
       </div>
 
       <Panel>
         {verifyEmail ? (
-          <VerifyStep email={verifyEmail} onBack={() => setVerifyEmail(null)} onVerified={() => setVerifyEmail(null)} />
+          <VerifyStep
+            email={verifyEmail}
+            onBack={() => setVerifyEmail(null)}
+            onVerified={() => {
+              setLastEmail(verifyEmail);
+              setMode("signin");
+              setVerifyEmail(null);
+            }}
+          />
         ) : (
           <div className="space-y-6">
             <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)}>
@@ -111,7 +130,7 @@ function AuthPage() {
               <span className="h-px flex-1 bg-border" />
             </div>
             {mode === "signin" ? (
-              <SignInForm onNeedsVerification={setVerifyEmail} />
+              <SignInForm key={lastEmail} initialEmail={lastEmail} onNeedsVerification={setVerifyEmail} />
             ) : (
               <SignUpForm onCodeSent={setVerifyEmail} onSwitchToSignIn={() => setMode("signin")} />
             )}
@@ -209,8 +228,8 @@ function PasswordField({
   );
 }
 
-function SignInForm({ onNeedsVerification }: { onNeedsVerification: (email: string) => void }) {
-  const [email, setEmail] = useState("");
+function SignInForm({ initialEmail, onNeedsVerification }: { initialEmail: string; onNeedsVerification: (email: string) => void }) {
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -267,7 +286,7 @@ function SignUpForm({ onCodeSent, onSwitchToSignIn }: { onCodeSent: (email: stri
     const { data, error: err } = await supabase.auth.signUp({
       email: email.trim(),
       password,
-      options: { emailRedirectTo: `${window.location.origin}/auth` },
+      options: { emailRedirectTo: EMAIL_REDIRECT() },
     });
     setBusy(false);
     if (err) {
@@ -317,6 +336,7 @@ function VerifyStep({ email, onBack, onVerified }: { email: string; onBack: () =
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(RESEND_SECONDS);
+  const what = VERIFICATION_CODE_IN_EMAIL ? "code" : "link";
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -328,7 +348,7 @@ function VerifyStep({ email, onBack, onVerified }: { email: string; onBack: () =
     if (token.length !== CODE_LENGTH) return;
     setBusy(true);
     setError(null);
-    const { error: err } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+    const { error: err } = await supabase.auth.verifyOtp({ email, token, type: "signup" });
     setBusy(false);
     if (err) {
       setCode("");
@@ -343,11 +363,11 @@ function VerifyStep({ email, onBack, onVerified }: { email: string; onBack: () =
     const { error: err } = await supabase.auth.resend({
       type: "signup",
       email,
-      options: { emailRedirectTo: `${window.location.origin}/auth` },
+      options: { emailRedirectTo: EMAIL_REDIRECT() },
     });
     if (err) return setError(friendlyError(err));
     setCooldown(RESEND_SECONDS);
-    setNotice("A new code is on its way. Use the code from the newest email.");
+    setNotice(`A new verification ${what} is on its way. Use the newest email.`);
   };
 
   return (
@@ -355,37 +375,48 @@ function VerifyStep({ email, onBack, onVerified }: { email: string; onBack: () =
       <div className="flex items-start gap-3 rounded-xl border border-gold/25 bg-gold/5 px-4 py-3 text-sm text-muted-foreground">
         <MailCheck className="mt-0.5 size-4 shrink-0 text-gold" />
         <p>
-          We sent a {CODE_LENGTH}-digit code to <span className="font-medium text-foreground">{email}</span>. It can take a
-          minute to arrive. Check your spam folder too. You can also click the link in that email.
+          {VERIFICATION_CODE_IN_EMAIL ? (
+            <>
+              We sent a {CODE_LENGTH}-digit code to <span className="font-medium text-foreground">{email}</span>.
+            </>
+          ) : (
+            <>
+              We sent a verification link to <span className="font-medium text-foreground">{email}</span>. Open the email
+              titled "Confirm your signup" and click the link to verify your account. The link works once.
+            </>
+          )}{" "}
+          It can take a minute to arrive. Check your spam folder too.
         </p>
       </div>
 
-      <div className="space-y-3">
-        <Label htmlFor="verify-code" className="text-xs uppercase tracking-wider text-muted-foreground">
-          Verification code
-        </Label>
-        <InputOTP
-          id="verify-code"
-          maxLength={CODE_LENGTH}
-          value={code}
-          onChange={(v) => {
-            const digits = v.replace(/\D/g, "");
-            setCode(digits);
-            if (digits.length === CODE_LENGTH) void verify(digits);
-          }}
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          disabled={busy}
-          aria-label="6-digit verification code"
-          containerClassName="justify-center"
-        >
-          <InputOTPGroup>
-            {Array.from({ length: CODE_LENGTH }, (_, i) => (
-              <InputOTPSlot key={i} index={i} className="h-12 w-11 text-lg" />
-            ))}
-          </InputOTPGroup>
-        </InputOTP>
-      </div>
+      {VERIFICATION_CODE_IN_EMAIL && (
+        <div className="space-y-3">
+          <Label htmlFor="verify-code" className="text-xs uppercase tracking-wider text-muted-foreground">
+            Verification code
+          </Label>
+          <InputOTP
+            id="verify-code"
+            maxLength={CODE_LENGTH}
+            value={code}
+            onChange={(v) => {
+              const digits = v.replace(/\D/g, "");
+              setCode(digits);
+              if (digits.length === CODE_LENGTH) void verify(digits);
+            }}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            disabled={busy}
+            aria-label="6-digit verification code"
+            containerClassName="justify-center"
+          >
+            <InputOTPGroup>
+              {Array.from({ length: CODE_LENGTH }, (_, i) => (
+                <InputOTPSlot key={i} index={i} className="h-12 w-11 text-lg" />
+              ))}
+            </InputOTPGroup>
+          </InputOTP>
+        </div>
+      )}
 
       {error && <ErrorNote>{error}</ErrorNote>}
       {notice && (
@@ -394,10 +425,16 @@ function VerifyStep({ email, onBack, onVerified }: { email: string; onBack: () =
         </p>
       )}
 
-      <Button variant="gold" size="lg" className="w-full" disabled={busy || code.length !== CODE_LENGTH} onClick={() => void verify(code)}>
-        {busy && <Loader2 className="animate-spin" />}
-        Verify email
-      </Button>
+      {VERIFICATION_CODE_IN_EMAIL ? (
+        <Button variant="gold" size="lg" className="w-full" disabled={busy || code.length !== CODE_LENGTH} onClick={() => void verify(code)}>
+          {busy && <Loader2 className="animate-spin" />}
+          Verify email
+        </Button>
+      ) : (
+        <Button variant="gold" size="lg" className="w-full" onClick={onVerified}>
+          I've verified — sign in
+        </Button>
+      )}
 
       <div className="flex items-center justify-between text-sm">
         <button type="button" onClick={onBack} className="text-muted-foreground hover:text-foreground">
@@ -409,7 +446,7 @@ function VerifyStep({ email, onBack, onVerified }: { email: string; onBack: () =
           disabled={cooldown > 0}
           className="text-gold hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
         >
-          {cooldown > 0 ? `Send a new code in ${cooldown}s` : "Send a new code"}
+          {cooldown > 0 ? `Send a new ${what} in ${cooldown}s` : `Send a new ${what}`}
         </button>
       </div>
     </div>
