@@ -72,7 +72,7 @@ function AuthPage() {
   const navigate = useNavigate();
   const { user, ready } = useAuth();
   const [mode, setMode] = useState<Mode>(search.mode ?? "signin");
-  const [verifyEmail, setVerifyEmail] = useState<string | null>(null);
+  const [verifyEmail, setVerifyEmail] = useState<{ email: string; justSent: boolean } | null>(null);
   const [lastEmail, setLastEmail] = useState("");
 
   // Remember where to go after sign-in (also survives the Google redirect).
@@ -107,10 +107,11 @@ function AuthPage() {
       <Panel>
         {verifyEmail ? (
           <VerifyStep
-            email={verifyEmail}
+            email={verifyEmail.email}
+            justSent={verifyEmail.justSent}
             onBack={() => setVerifyEmail(null)}
             onVerified={() => {
-              setLastEmail(verifyEmail);
+              setLastEmail(verifyEmail.email);
               setMode("signin");
               setVerifyEmail(null);
             }}
@@ -130,9 +131,9 @@ function AuthPage() {
               <span className="h-px flex-1 bg-border" />
             </div>
             {mode === "signin" ? (
-              <SignInForm key={lastEmail} initialEmail={lastEmail} onNeedsVerification={setVerifyEmail} />
+              <SignInForm key={lastEmail} initialEmail={lastEmail} onNeedsVerification={(email) => setVerifyEmail({ email, justSent: false })} />
             ) : (
-              <SignUpForm onCodeSent={setVerifyEmail} onSwitchToSignIn={() => setMode("signin")} />
+              <SignUpForm onCodeSent={(email) => setVerifyEmail({ email, justSent: true })} onSwitchToSignIn={() => setMode("signin")} />
             )}
           </div>
         )}
@@ -330,12 +331,22 @@ function SignUpForm({ onCodeSent, onSwitchToSignIn }: { onCodeSent: (email: stri
   );
 }
 
-function VerifyStep({ email, onBack, onVerified }: { email: string; onBack: () => void; onVerified: () => void }) {
+function VerifyStep({
+  email,
+  justSent,
+  onBack,
+  onVerified,
+}: {
+  email: string;
+  justSent: boolean;
+  onBack: () => void;
+  onVerified: () => void;
+}) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [cooldown, setCooldown] = useState(RESEND_SECONDS);
+  const [cooldown, setCooldown] = useState(justSent ? RESEND_SECONDS : 0);
   const what = VERIFICATION_CODE_IN_EMAIL ? "code" : "link";
 
   useEffect(() => {
