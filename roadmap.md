@@ -6,6 +6,7 @@
 - [x] Rename website to REXCAPTION with the crown logo (header, footer, tab icon, page titles)
 - [x] Caption Editor workspace: searchable script-filtered font library, draggable/resizable captions, editable line list, undo/redo
 - [x] Beginner / Advanced separation: Beginner keeps its original simple controls; every new font, typography and layout feature lives in Advanced; both share one project
+- [ ] Professional video editor: local media playback, editable timeline, Studio-result handoff, project recovery, and edited subtitle exports
 - [ ] Advanced font browser: 16 categories, A–Z sort, sample-text input, weights + script info, Apply button, loading/error/availability states
 - [ ] Advanced typography: underline, text case, justify, rotation, padding, max lines, saved custom styles
 - [ ] Aspect ratios 16:9 / 9:16 / 1:1 / 4:5 / custom with safe-area guides
